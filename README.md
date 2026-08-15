@@ -11,7 +11,9 @@ An implementation of the board game [Splendor](https://en.wikipedia.org/wiki/Spl
 
 ## Play against the trained AI
 
-`play/index.html` is a fully self-contained page (WASM engine + policy weights + UI in one file — works from `file://` or any static host):
+**Live at [adamjones.me/splendor](https://adamjones.me/splendor/)** (deployed from `play/` via GitHub Pages).
+
+`play/index.html` is a fully self-contained page (WASM engine + policy weights + UI in one file — works from `file://` or any static host). To rebuild it:
 
 ```sh
 PATH="/opt/homebrew/opt/rustup/bin:$PATH" wasm-pack build crates/splendor-wasm --target no-modules --release
