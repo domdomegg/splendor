@@ -1,0 +1,1 @@
+{"obs_len": 267, "hidden": 512, "num_actions": 77, "source": "python/ppo_mlp_h512.pt"}

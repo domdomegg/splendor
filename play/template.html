@@ -1,0 +1,689 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Splendor vs AI</title>
+<style>
+  :root {
+    --bg: #101915;
+    --surface: #18231e;
+    --surface-2: #1f2c26;
+    --line: #2c3a33;
+    --text: #e9e6da;
+    --muted: #93a198;
+    --accent: #d4a017;
+    --accent-ink: #14100a;
+    --gw: #f2efe4; --gu: #3b74c9; --gg: #2f9e57; --gr: #cf3f3f; --gk: #37332d; --gy: #d9a520;
+    --gw-ink: #2b2a24; --gk-ink: #e9e6da;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #eef0ec; --surface: #ffffff; --surface-2: #e4e8e2; --line: #c9d1c9;
+      --text: #232a24; --muted: #63705f; --accent: #a87b0a; --accent-ink: #fffdf5;
+      --gk: #33302c; --gw-ink: #2b2a24; --gk-ink: #f2efe4;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  .serif { font-family: Palatino, "Palatino Linotype", Georgia, serif; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+  header {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    padding: 10px 18px; background: var(--surface); border-bottom: 1px solid var(--line);
+  }
+  .wordmark { font-style: italic; font-size: 19px; color: var(--accent); }
+  .wordmark small { font-style: normal; color: var(--muted); font-size: 11px; margin-left: 6px; letter-spacing: 0.12em; text-transform: uppercase; }
+  header button {
+    background: var(--surface-2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 5px 12px; font-size: 13px; cursor: pointer;
+  }
+  header button:hover { border-color: var(--accent); }
+
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 18px; padding: 18px; max-width: 1240px; margin: 0 auto; }
+  @media (max-width: 940px) { main { grid-template-columns: minmax(0, 1fr); } }
+
+  #status {
+    grid-column: 1 / -1; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 10px; padding: 8px 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    min-height: 40px;
+  }
+  #status .who { font-weight: 700; font-size: 15px; }
+  #status .who.you { color: var(--accent); }
+  #status .hint { color: var(--muted); }
+  #status .ai-last { color: var(--muted); font-size: 12px; }
+  #status .ai-last b { color: var(--text); font-weight: 600; }
+
+  .board { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .nobles { display: flex; gap: 10px; flex-wrap: wrap; }
+  .noble {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+    padding: 7px 10px; display: flex; align-items: center; gap: 8px;
+  }
+  .noble .pts { font-size: 18px; color: var(--accent); }
+  .noble.choosable { border-color: var(--accent); cursor: pointer; animation: pulse 1.2s ease-in-out infinite; }
+
+  .tier { display: flex; align-items: flex-start; gap: 10px; }
+  .deck {
+    width: 52px; height: 120px; border-radius: 10px;
+    background: var(--surface-2); border: 1px solid var(--line);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    color: var(--muted); font-size: 11px; letter-spacing: 0.1em; cursor: pointer; flex: none;
+  }
+  .deck:hover { border-color: var(--accent); }
+  .deck b { font-size: 16px; color: var(--text); }
+  .slots { display: flex; gap: 10px; flex-wrap: wrap; }
+
+  .card {
+    width: 88px; height: 120px; border-radius: 10px; overflow: hidden;
+    background: var(--surface); border: 1px solid var(--line);
+    display: flex; flex-direction: column; cursor: pointer; position: relative;
+    transition: transform 0.08s ease;
+  }
+  .card:hover { transform: translateY(-2px); }
+  .card.empty { background: transparent; border-style: dashed; cursor: default; }
+  .card.empty:hover { transform: none; }
+  .card .band {
+    height: 30px; flex: none; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 7px;
+  }
+  .card .band .pts { font-size: 21px; font-weight: 700; line-height: 1; }
+  .card .body { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; padding: 6px; }
+  .card .costs { display: flex; flex-direction: column; flex-wrap: wrap; gap: 3px; align-items: flex-start; max-height: 72px; }
+  .card.mini .costs { max-height: 50px; }
+  .card.affordable { box-shadow: 0 0 0 2px var(--accent); }
+  .card.affordable::after {
+    content: "buy"; position: absolute; top: 34px; right: 5px;
+    background: var(--accent); color: var(--accent-ink); font-size: 9px; font-weight: 700;
+    letter-spacing: 0.08em; text-transform: uppercase; padding: 1px 5px; border-radius: 4px;
+  }
+  .card.mini { width: 62px; height: 86px; border-radius: 8px; }
+  .card.mini .band { height: 22px; padding: 0 5px; }
+  .card.mini .band .pts { font-size: 15px; }
+  .card.mini:hover { transform: none; }
+  .card.mini.clickable:hover { transform: translateY(-2px); }
+
+  .gem {
+    width: 19px; height: 19px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; border: 1px solid var(--line); flex: none;
+  }
+  .gem.sm { width: 16px; height: 16px; font-size: 10px; }
+  .diamond { width: 14px; height: 14px; transform: rotate(45deg); border-radius: 3px; border: 1px solid rgba(0,0,0,0.25); flex: none; }
+  .w { background: var(--gw); color: var(--gw-ink); }
+  .u { background: var(--gu); color: #fff; }
+  .g { background: var(--gg); color: #fff; }
+  .r { background: var(--gr); color: #fff; }
+  .k { background: var(--gk); color: var(--gk-ink); }
+  .y { background: var(--gy); color: #14100a; }
+  .band.w { color: var(--gw-ink); } .band.u, .band.g, .band.r { color: #fff; } .band.k { color: var(--gk-ink); }
+
+  .bank-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .bank-panel h2, .panel h2 { margin: 0 0 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+  .piles { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .pile {
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 6px 8px; border-radius: 8px; border: 1px solid transparent; cursor: pointer;
+  }
+  .pile .gem { width: 30px; height: 30px; font-size: 14px; }
+  .pile .n { font-size: 11px; color: var(--muted); }
+  .pile:hover { border-color: var(--line); }
+  .pile.selected { border-color: var(--accent); background: var(--surface-2); }
+  .pile.depleted { opacity: 0.35; cursor: default; }
+  .pile.depleted:hover { border-color: transparent; }
+  .pile.gold { cursor: default; }
+  .pile.gold:hover { border-color: transparent; }
+  .pile .x2 {
+    background: var(--accent); color: var(--accent-ink); font-size: 10px; font-weight: 700;
+    border-radius: 4px; padding: 0 4px;
+  }
+
+  .selbar { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .selbar .label { color: var(--muted); font-size: 12px; }
+  .selbar button {
+    background: var(--accent); color: var(--accent-ink); border: none; border-radius: 6px;
+    padding: 5px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .selbar button.ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--line); font-weight: 400; }
+
+  .side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .player { border-left: 3px solid transparent; }
+  .player.current { border-left-color: var(--accent); }
+  .player .head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .player .name { font-weight: 600; }
+  .player .score { font-size: 24px; color: var(--accent); }
+  .player .row { display: flex; align-items: center; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
+  .player .row .lbl { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); width: 52px; flex: none; }
+  .mini-chip { border: 1px solid var(--line); background: var(--surface-2); border-radius: 4px; font-size: 10px; padding: 1px 5px; }
+  .token-btn { cursor: default; }
+  .token-btn.discardable { cursor: pointer; animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 var(--accent); } 50% { box-shadow: 0 0 0 3px var(--accent); } }
+
+  #log { list-style: none; margin: 0; padding: 0; max-height: 170px; overflow-y: auto; font-size: 12px; }
+  #log li { padding: 1px 4px; }
+  #log li.ai { color: var(--muted); }
+
+  .banner { background: var(--accent); color: var(--accent-ink); border-radius: 10px; padding: 8px 12px; font-weight: 600; text-align: center; }
+  .error { background: var(--gr); color: #fff; border-radius: 10px; padding: 8px 12px; }
+
+  #popover {
+    position: fixed; z-index: 10; display: none; min-width: 150px;
+    background: var(--surface); border: 1px solid var(--accent); border-radius: 10px;
+    padding: 8px; box-shadow: 0 4px 18px rgba(0,0,0,0.35);
+  }
+  #popover .title { font-size: 11px; color: var(--muted); margin: 0 0 6px; }
+  #popover button {
+    display: block; width: 100%; text-align: left; margin-top: 4px;
+    background: var(--surface-2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 6px 10px; font-size: 13px; cursor: pointer;
+  }
+  #popover button:hover:not(:disabled) { border-color: var(--accent); }
+  #popover button:disabled { opacity: 0.45; cursor: default; }
+  #popover .why { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  #pass-wrap button { background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+
+  /* Phone layout: shrink cards and chrome so a tier row fits the width. */
+  @media (max-width: 520px) {
+    main { padding: 10px; gap: 10px; }
+    header { padding: 8px 10px; gap: 8px; }
+    .card { width: 70px; height: 98px; border-radius: 8px; }
+    .card .band { height: 25px; padding: 0 5px; }
+    .card .band .pts { font-size: 17px; }
+    .card .costs { max-height: 58px; }
+    .card.affordable::after { top: 28px; }
+    .gem { width: 16px; height: 16px; font-size: 10px; }
+    .gem.sm { width: 14px; height: 14px; font-size: 9px; }
+    .deck { width: 40px; height: 98px; font-size: 10px; }
+    .slots { gap: 6px; }
+    .tier { gap: 6px; }
+    .pile { padding: 4px 5px; }
+    .pile .gem { width: 26px; height: 26px; font-size: 13px; }
+    .card.mini { width: 54px; height: 76px; }
+    #status { padding: 6px 10px; }
+    header button { padding: 4px 8px; font-size: 12px; }
+    .wordmark { font-size: 16px; }
+    #status .hint { flex-basis: 100%; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wordmark serif">Splendor<small>vs AI</small></div>
+  <button id="new-first">New game · you first</button>
+  <button id="new-second">New game · AI first</button>
+</header>
+<main>
+  <div id="status"></div>
+  <section class="board">
+    <div id="banner"></div>
+    <div class="nobles" id="nobles"></div>
+    <div id="tiers"></div>
+    <div class="bank-panel">
+      <h2>Bank — click piles to take gems</h2>
+      <div class="piles" id="bank"></div>
+      <div class="selbar" id="selbar"></div>
+    </div>
+  </section>
+  <aside class="side">
+    <div id="players"></div>
+    <div id="pass-wrap"></div>
+    <div class="panel"><h2>Log</h2><ol id="log"></ol></div>
+  </aside>
+</main>
+<div id="popover"></div>
+
+<script>/*__GLUE__*/</script>
+<script>
+const WASM_B64 = "__WASM_B64__";
+const WEIGHTS_B64 = "__WEIGHTS_B64__";
+const META = __META_JSON__;
+
+const COLORS = ["w", "u", "g", "r", "k"];
+const NAMES = ["white", "blue", "green", "red", "black", "gold"];
+const LETTERS = ["W", "U", "G", "R", "K", "gold"];
+const PAIRS = [[0,1],[0,2],[0,3],[0,4],[1,2],[1,3],[1,4],[2,3],[2,4],[3,4]];
+const TRIPLES = [[0,1,2],[0,1,3],[0,1,4],[0,2,3],[0,2,4],[0,3,4],[1,2,3],[1,2,4],[1,3,4],[2,3,4]];
+const $ = (id) => document.getElementById(id);
+
+let STATIC, NET, game, humanSeat = 0, log = [], legalSet = new Set();
+let sel = { colors: [], double: false };
+let aiLast = [];
+
+// ---- model ----------------------------------------------------------------
+function b64ToBytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function loadNet() {
+  const f = new Float32Array(b64ToBytes(WEIGHTS_B64).buffer);
+  const { obs_len: o, hidden: h, num_actions: a } = META;
+  let p = 0;
+  const take = (n) => f.subarray(p, (p += n));
+  NET = { o, h, a, W1: take(h * o), b1: take(h), W2: take(h * h), b2: take(h), Wp: take(a * h), bp: take(a) };
+  if (p !== f.length) throw new Error(`weight size mismatch: ${p} vs ${f.length}`);
+}
+
+function forward(obs, mask) {
+  const { o, h, a, W1, b1, W2, b2, Wp, bp } = NET;
+  const h1 = new Float32Array(h), h2 = new Float32Array(h);
+  for (let j = 0; j < h; j++) {
+    let s = b1[j]; const off = j * o;
+    for (let i = 0; i < o; i++) s += W1[off + i] * obs[i];
+    h1[j] = s > 0 ? s : 0;
+  }
+  for (let j = 0; j < h; j++) {
+    let s = b2[j]; const off = j * h;
+    for (let i = 0; i < h; i++) s += W2[off + i] * h1[i];
+    h2[j] = s > 0 ? s : 0;
+  }
+  let best = -1, bestV = -Infinity;
+  for (let k = 0; k < a; k++) {
+    if (!mask[k]) continue;
+    let s = bp[k]; const off = k * h;
+    for (let i = 0; i < h; i++) s += Wp[off + i] * h2[i];
+    if (s > bestV) { bestV = s; best = k; }
+  }
+  return best;
+}
+
+// ---- action indexing ------------------------------------------------------
+const pairIdx = {}, tripleIdx = {};
+PAIRS.forEach((p, i) => (pairIdx[p.join(",")] = 5 + i));
+TRIPLES.forEach((t, i) => (tripleIdx[t.join(",")] = 15 + i));
+
+function takeIndex(s) {
+  if (s.double) return 25 + s.colors[0];
+  const key = [...s.colors].sort((a, b) => a - b).join(",");
+  if (s.colors.length === 1) return s.colors[0];
+  if (s.colors.length === 2) return pairIdx[key];
+  return tripleIdx[key];
+}
+const buyDisplayIdx = (t, s) => 45 + t * 4 + s;
+const reserveDisplayIdx = (t, s) => 30 + t * 4 + s;
+const reserveDeckIdx = (t) => 42 + t;
+const buyReservedIdx = (i) => 57 + i;
+const discardIdx = (g) => 60 + g;
+const nobleIdx = (id) => 66 + id;
+const PASS_IDX = 76;
+
+function cardDesc(id) {
+  const c = STATIC.cards[id];
+  return `${c.points}pt ${LETTERS[c.bonus]}`;
+}
+
+function idxLabel(state, idx) {
+  if (idx < 5) return `take ${LETTERS[idx]}`;
+  if (idx < 15) { const [a, b] = PAIRS[idx - 5]; return `take ${LETTERS[a]}+${LETTERS[b]}`; }
+  if (idx < 25) { const [a, b, c] = TRIPLES[idx - 15]; return `take ${LETTERS[a]}+${LETTERS[b]}+${LETTERS[c]}`; }
+  if (idx < 30) return `take ${LETTERS[idx - 25]}+${LETTERS[idx - 25]}`;
+  if (idx < 42) { const t = (idx - 30) / 4 | 0, s = (idx - 30) % 4; return `reserve T${t + 1} (${cardDesc(state.display[t][s])})`; }
+  if (idx < 45) return `reserve T${idx - 42 + 1} deck (blind)`;
+  if (idx < 57) { const t = (idx - 45) / 4 | 0, s = (idx - 45) % 4; return `buy T${t + 1} ${cardDesc(state.display[t][s])}`; }
+  if (idx < 60) return `buy reserved ${cardDesc(state.players[state.current].reserved[idx - 57])}`;
+  if (idx < 66) return `discard ${LETTERS[idx - 60]}`;
+  if (idx < 76) return `take noble (+3)`;
+  return "pass";
+}
+
+// ---- game flow ------------------------------------------------------------
+function aiMoves() {
+  aiLast = [];
+  while (game.phase() !== "GameOver" && game.current() !== humanSeat) {
+    const idx = forward(game.encode(), game.mask());
+    const label = idxLabel(JSON.parse(game.state_json()), idx);
+    log.push({ seat: game.current(), label });
+    aiLast.push(label);
+    game.apply_index(idx);
+  }
+}
+
+function refreshLegal() {
+  legalSet = new Set(Array.from(game.legal_indices()));
+}
+
+function applyHuman(idx) {
+  if (!legalSet.has(idx)) return false;
+  log.push({ seat: humanSeat, label: idxLabel(JSON.parse(game.state_json()), idx) });
+  game.apply_index(idx);
+  if (game.phase() === "Play" || game.phase() === "GameOver") aiMoves();
+  sel = { colors: [], double: false };
+  hidePopover();
+  refreshLegal();
+  render();
+  return true;
+}
+
+function newGame(seat) {
+  const s = new Uint32Array(2);
+  crypto.getRandomValues(s);
+  game = new wasm_bindgen.WasmGame(2, (BigInt(s[0]) << 32n) | BigInt(s[1]));
+  humanSeat = seat;
+  log = [];
+  aiLast = [];
+  sel = { colors: [], double: false };
+  aiMoves();
+  refreshLegal();
+  render();
+}
+
+// ---- interactions ---------------------------------------------------------
+function pileClick(c) {
+  const state = JSON.parse(game.state_json());
+  if (state.phase !== "Play" || game.current() !== humanSeat) return;
+  if (state.bank[c] === 0) return;
+  const i = sel.colors.indexOf(c);
+  if (sel.double) {
+    sel = i >= 0 ? { colors: [], double: false } : { colors: [c], double: false };
+  } else if (i >= 0) {
+    if (sel.colors.length === 1 && legalSet.has(25 + c)) sel.double = true;
+    else sel.colors.splice(i, 1);
+  } else {
+    sel.colors.push(c);
+    if (sel.colors.length === 3) { applyHuman(takeIndex(sel)); return; }
+  }
+  render();
+}
+
+function confirmTake() {
+  if (sel.colors.length) applyHuman(takeIndex(sel));
+}
+
+function tokenClick(g) {
+  if (game.phase() === "Discard") applyHuman(discardIdx(g));
+}
+
+function nobleClick(id) {
+  if (game.phase() === "ChooseNoble") applyHuman(nobleIdx(id));
+}
+
+function missingFor(state, cardId) {
+  const p = state.players[humanSeat];
+  const c = STATIC.cards[cardId];
+  let miss = 0;
+  for (let i = 0; i < 5; i++) miss += Math.max(0, c.cost[i] - p.bonuses[i] - p.tokens[i]);
+  return Math.max(0, miss - p.tokens[5]);
+}
+
+function showPopover(ev, title, actions) {
+  const pop = $("popover");
+  pop.innerHTML = `<p class="title">${title}</p>`;
+  for (const a of actions) {
+    const btn = document.createElement("button");
+    btn.textContent = a.label;
+    btn.disabled = !a.idx || !legalSet.has(a.idx);
+    if (btn.disabled && a.why) {
+      const why = document.createElement("div");
+      why.className = "why";
+      why.textContent = a.why;
+      btn.appendChild(why);
+    }
+    if (!btn.disabled) btn.addEventListener("click", () => applyHuman(a.idx));
+    pop.appendChild(btn);
+  }
+  pop.style.display = "block";
+  const r = pop.getBoundingClientRect();
+  pop.style.left = Math.min(ev.clientX + 8, innerWidth - r.width - 8) + "px";
+  pop.style.top = Math.min(ev.clientY + 8, innerHeight - r.height - 8) + "px";
+  ev.stopPropagation();
+}
+function hidePopover() { $("popover").style.display = "none"; }
+document.addEventListener("click", (ev) => {
+  if (!$("popover").contains(ev.target)) hidePopover();
+});
+
+function displayCardClick(ev, t, s) {
+  const state = JSON.parse(game.state_json());
+  if (state.phase !== "Play" || game.current() !== humanSeat) return;
+  const id = state.display[t][s];
+  if (id === null) return;
+  const miss = missingFor(state, id);
+  const reserved = state.players[humanSeat].reserved.length;
+  showPopover(ev, `Tier ${t + 1} · ${cardDesc(id)}`, [
+    { label: "Buy", idx: buyDisplayIdx(t, s), why: miss > 0 ? `short ${miss} gem${miss > 1 ? "s" : ""}` : "" },
+    { label: "Reserve (+gold)", idx: reserveDisplayIdx(t, s), why: reserved >= 3 ? "3 reserved max" : "" },
+  ]);
+}
+
+function deckClick(ev, t) {
+  const state = JSON.parse(game.state_json());
+  if (state.phase !== "Play" || game.current() !== humanSeat) return;
+  const reserved = state.players[humanSeat].reserved.length;
+  showPopover(ev, `Tier ${t + 1} deck`, [
+    { label: "Reserve top card (blind, +gold)", idx: reserveDeckIdx(t), why: reserved >= 3 ? "3 reserved max" : "" },
+  ]);
+}
+
+function reservedCardClick(ev, i) {
+  const state = JSON.parse(game.state_json());
+  if (state.phase !== "Play" || game.current() !== humanSeat) return;
+  const id = state.players[humanSeat].reserved[i];
+  const miss = missingFor(state, id);
+  showPopover(ev, `Reserved · ${cardDesc(id)}`, [
+    { label: "Buy", idx: buyReservedIdx(i), why: miss > 0 ? `short ${miss} gem${miss > 1 ? "s" : ""}` : "" },
+  ]);
+}
+
+// ---- rendering ------------------------------------------------------------
+function gem(cls, n, extra = "") {
+  return `<span class="gem ${cls} ${extra}">${n}</span>`;
+}
+
+function cardHtml(id, { mini = false, clickable = false } = {}) {
+  const cls = mini ? "card mini" : "card";
+  if (id === null || id === undefined) return `<div class="${cls} empty"></div>`;
+  const c = STATIC.cards[id];
+  const costs = c.cost
+    .map((n, i) => (n > 0 ? gem(COLORS[i] + (mini ? " sm" : ""), n) : ""))
+    .join("");
+  return `<div class="${cls} ${clickable ? "clickable" : ""}" data-card="${id}">
+    <div class="band ${COLORS[c.bonus]}"><span class="pts serif">${c.points > 0 ? c.points : ""}</span><span class="diamond ${COLORS[c.bonus]}"></span></div>
+    <div class="body"><div class="costs">${costs}</div></div>
+  </div>`;
+}
+
+function render() {
+  const state = JSON.parse(game.state_json());
+  const over = game.phase() === "GameOver";
+  const yourTurn = !over && state.current === humanSeat;
+  const phase = game.phase();
+
+  // Status bar.
+  const aiSummary = aiLast.length
+    ? `<span class="ai-last">AI played: <b>${aiLast.join(" · ")}</b></span>`
+    : "";
+  let hint = "";
+  if (yourTurn && phase === "Play") hint = "take gems from the bank, or click a card to buy / reserve";
+  if (yourTurn && phase === "Discard") hint = `over 10 tokens — click one of your tokens to return it (${state.players[humanSeat].tokens.reduce((a, b) => a + b, 0)} held)`;
+  if (yourTurn && phase === "ChooseNoble") hint = "two nobles qualify — click one to choose";
+  $("status").innerHTML = over
+    ? aiSummary
+    : `<span class="who ${yourTurn ? "you" : ""}">${yourTurn ? "Your move" : "AI thinking…"}</span>
+       <span class="hint">${hint}</span>${aiSummary}
+       <span class="hint" style="margin-left:auto">round ${state.round + 1}</span>`;
+
+  // Nobles.
+  $("nobles").innerHTML = state.nobles.map((id) => {
+    const n = STATIC.nobles[id];
+    const choosable = yourTurn && phase === "ChooseNoble" && legalSet.has(nobleIdx(id));
+    const req = n.req.map((v, i) => (v > 0 ? gem(COLORS[i] + " sm", v) : "")).join("");
+    return `<div class="noble ${choosable ? "choosable" : ""}" data-noble="${id}"><span class="pts serif">${n.points}</span>${req}</div>`;
+  }).join("");
+
+  // Tiers: affordability ring comes straight from the legal buy set.
+  $("tiers").innerHTML = [2, 1, 0].map((t) => {
+    const slots = state.display[t].map((id, s) => {
+      const html = cardHtml(id);
+      if (id !== null && yourTurn && legalSet.has(buyDisplayIdx(t, s))) {
+        return html.replace('class="card ', 'class="card affordable ');
+      }
+      return html;
+    }).map((html, s) => html.replace('data-card', `data-slot="${t},${s}" data-card`)).join("");
+    return `<div class="tier">
+      <div class="deck" data-deck="${t}"><b>${state.decks[t].length}</b><span>T${t + 1}</span><span>deck</span></div>
+      <div class="slots">${slots}</div>
+    </div>`;
+  }).join(`<div style="height:6px"></div>`);
+
+  // Bank.
+  $("bank").innerHTML = state.bank.map((n, i) => {
+    if (i === 5) return `<div class="pile gold"><span class="gem y">${n}</span><span class="n">gold</span></div>`;
+    const selected = sel.colors.includes(i);
+    const x2 = sel.double && sel.colors[0] === i;
+    return `<div class="pile ${selected ? "selected" : ""} ${n === 0 ? "depleted" : ""}" data-pile="${i}">
+      <span class="gem ${COLORS[i]}">${n}</span>
+      <span class="n">${x2 ? '<span class="x2">×2</span>' : NAMES[i]}</span>
+    </div>`;
+  }).join("");
+
+  // Selection bar.
+  if (sel.colors.length && yourTurn) {
+    const desc = sel.double ? `${LETTERS[sel.colors[0]]} ×2` : sel.colors.map((c) => LETTERS[c]).join(" + ");
+    const canConfirm = legalSet.has(takeIndex(sel));
+    $("selbar").innerHTML = `<span class="label">taking: <b>${desc}</b>${sel.double ? "" : sel.colors.length < 3 ? " — pick up to 3, or confirm" : ""}</span>
+      ${canConfirm ? `<button id="confirm-take">Take</button>` : ""}
+      <button class="ghost" id="clear-take">Clear</button>`;
+    $("confirm-take")?.addEventListener("click", confirmTake);
+    $("clear-take").addEventListener("click", () => { sel = { colors: [], double: false }; render(); });
+  } else {
+    $("selbar").innerHTML = "";
+  }
+
+  // Players.
+  $("players").innerHTML = state.players.map((p, i) => {
+    const you = i === humanSeat;
+    const cur = !over && i === state.current;
+    const discardable = you && yourTurn && phase === "Discard";
+    const tokens = p.tokens.map((n, g) =>
+      n > 0 ? `<span class="gem ${g === 5 ? "y" : COLORS[g]} token-btn ${discardable && legalSet.has(discardIdx(g)) ? "discardable" : ""}" data-token="${g}" style="width:24px;height:24px;font-size:12px">${n}</span>` : ""
+    ).join("") || `<span class="mini-chip">none</span>`;
+    const reserved = p.reserved.map((id, ri) =>
+      cardHtml(id, { mini: true, clickable: you }).replace('data-card', `data-reserved="${you ? ri : ""}" data-card`)
+    ).join("") || `<span class="mini-chip">none</span>`;
+    return `<div class="panel player ${cur ? "current" : ""}">
+      <div class="head"><span class="name">${you ? "You" : "AI"}</span><span class="score serif">${p.points}</span></div>
+      <div class="row"><span class="lbl">Tokens</span>${tokens}</div>
+      <div class="row"><span class="lbl">Bonuses</span>${p.bonuses.map((n, c) => (n > 0 ? `<span class="mini-chip"><span class="diamond ${COLORS[c]}" style="width:9px;height:9px;display:inline-block"></span> ${n}</span>` : "")).join("") || `<span class="mini-chip">none</span>`}</div>
+      <div class="row" style="align-items:flex-start"><span class="lbl">Reserved</span>${reserved}</div>
+      <div class="row"><span class="lbl">Cards</span><span class="mini-chip">${p.owned.length} owned</span><span class="mini-chip">${p.nobles.length} nobles</span></div>
+    </div>`;
+  }).join("");
+
+  // Pass (rare: only when nothing else is legal).
+  $("pass-wrap").innerHTML = yourTurn && legalSet.has(PASS_IDX)
+    ? `<button id="pass-btn">No legal moves — pass</button>` : "";
+  $("pass-btn")?.addEventListener("click", () => applyHuman(PASS_IDX));
+
+  // Log.
+  const logEl = $("log");
+  logEl.innerHTML = log.slice(-16).map((m) =>
+    `<li class="mono ${m.seat === humanSeat ? "" : "ai"}">${m.seat === humanSeat ? "you" : "ai"} · ${m.label}</li>`
+  ).join("");
+  logEl.scrollTop = logEl.scrollHeight;
+
+  // Winner banner.
+  if (over) {
+    const winners = Array.from(game.winners());
+    const msg = winners.length === 1 ? (winners[0] === humanSeat ? "You win!" : "The AI wins.") : "Draw.";
+    const scores = state.players.map((p, i) => `${i === humanSeat ? "you" : "ai"} ${p.points}`).join(" – ");
+    $("banner").innerHTML = `<div class="banner">${msg} (${scores})</div>`;
+  } else {
+    $("banner").innerHTML = "";
+  }
+
+  // Wire clicks.
+  for (const el of document.querySelectorAll("[data-pile]")) {
+    el.addEventListener("click", () => pileClick(+el.dataset.pile));
+  }
+  for (const el of document.querySelectorAll("[data-slot]")) {
+    const [t, s] = el.dataset.slot.split(",").map(Number);
+    el.addEventListener("click", (ev) => displayCardClick(ev, t, s));
+  }
+  for (const el of document.querySelectorAll("[data-deck]")) {
+    el.addEventListener("click", (ev) => deckClick(ev, +el.dataset.deck));
+  }
+  for (const el of document.querySelectorAll("[data-token]")) {
+    el.addEventListener("click", () => tokenClick(+el.dataset.token));
+  }
+  for (const el of document.querySelectorAll("[data-noble]")) {
+    el.addEventListener("click", () => nobleClick(+el.dataset.noble));
+  }
+  for (const el of document.querySelectorAll("[data-reserved]")) {
+    if (el.dataset.reserved !== "") {
+      el.addEventListener("click", (ev) => reservedCardClick(ev, +el.dataset.reserved));
+    }
+  }
+}
+
+// ---- self-test ------------------------------------------------------------
+function selfTest() {
+  const checks = [];
+  const ok = (name, cond) => checks.push([name, !!cond]);
+  try {
+    ok("legal set non-empty", legalSet.size > 0);
+    const state0 = JSON.parse(game.state_json());
+    // Build a 3-distinct take via pile clicks.
+    const avail = [0, 1, 2, 3, 4].filter((c) => state0.bank[c] > 0).slice(0, 3);
+    const logLen = log.length;
+    for (const c of avail) pileClick(c);
+    ok("triple take applied via pile clicks", log.length > logLen);
+    ok("back on human turn or game over", game.phase() === "GameOver" || game.current() === humanSeat);
+    // Popover on first present display card.
+    const state1 = JSON.parse(game.state_json());
+    outer: for (let t = 0; t < 3; t++) {
+      for (let s = 0; s < 4; s++) {
+        if (state1.display[t][s] !== null) {
+          displayCardClick({ clientX: 200, clientY: 200, stopPropagation: () => {} }, t, s);
+          break outer;
+        }
+      }
+    }
+    ok("popover shown with actions", $("popover").style.display === "block" && $("popover").querySelectorAll("button").length >= 2);
+    hidePopover();
+    // Reserve via popover action path.
+    const state2 = JSON.parse(game.state_json());
+    let reserveIdx = null;
+    for (const idx of legalSet) if (idx >= 30 && idx < 42) { reserveIdx = idx; break; }
+    if (reserveIdx !== null) {
+      const before = state2.players[humanSeat].reserved.length;
+      applyHuman(reserveIdx);
+      ok("reserve applied", JSON.parse(game.state_json()).players[humanSeat].reserved.length === before + 1
+        || game.phase() !== "Play");
+    }
+    ok("render intact", document.querySelectorAll(".card").length > 0);
+  } catch (e) {
+    checks.push([`exception: ${e}`, false]);
+  }
+  const failed = checks.filter(([, c]) => !c);
+  $("banner").innerHTML = failed.length
+    ? `<div class="error">SELFTEST FAIL: ${failed.map(([n]) => n).join("; ")}</div>`
+    : `<div class="banner">SELFTEST PASS (${checks.length} checks)</div>`;
+}
+
+// ---- boot -----------------------------------------------------------------
+(async () => {
+  try {
+    await wasm_bindgen({ module_or_path: b64ToBytes(WASM_B64).buffer });
+    STATIC = JSON.parse(wasm_bindgen.static_data_json());
+    loadNet();
+    $("new-first").addEventListener("click", () => newGame(0));
+    $("new-second").addEventListener("click", () => newGame(1));
+    const params = new URLSearchParams(location.search);
+    newGame(params.get("ai") === "first" ? 1 : 0);
+    if (params.has("selftest")) selfTest();
+  } catch (e) {
+    $("banner").innerHTML = `<div class="error">Failed to start: ${e}</div>`;
+    throw e;
+  }
+})();
+</script>
+</body>
+</html>

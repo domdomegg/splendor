@@ -1,0 +1,9 @@
+target/
+Cargo.lock
+.venv/
+__pycache__/
+# Model checkpoints (large, reproducible via python/bc_train.py + ppo_train.py;
+# the shipped policy lives in play/weights.bin)
+python/*.pt
+# wasm-pack output (reproducible; the assembled page is committed in play/)
+crates/splendor-wasm/pkg/
