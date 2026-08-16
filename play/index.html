@@ -29,7 +29,12 @@
   body {
     margin: 0; background: var(--bg); color: var(--text);
     font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    /* The board is the only thing allowed to scroll sideways, and only if a
+       very narrow phone forces it — the page itself never does. */
+    overflow-x: hidden;
   }
+  .board { max-width: 100%; }
+  .piles { max-width: 100%; }
   .serif { font-family: Palatino, "Palatino Linotype", Georgia, serif; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 
@@ -62,21 +67,49 @@
   .board { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .nobles { display: flex; gap: 10px; flex-wrap: wrap; }
   .noble {
-    background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
-    padding: 7px 10px; display: flex; align-items: center; gap: 8px;
+    width: 74px; border-radius: 8px; overflow: hidden;
+    background: var(--surface); border: 1px solid var(--line);
   }
-  .noble .pts { font-size: 18px; color: var(--accent); }
+  .noble .band {
+    height: 22px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 6px; background: var(--accent); color: var(--accent-ink);
+  }
+  .noble .band .pts { font-size: 15px; font-weight: 700; line-height: 1; }
+  .noble .band .tag { font-size: 8px; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.8; }
+  .noble .reqs { display: flex; gap: 3px; flex-wrap: wrap; padding: 5px 6px; }
   .noble.choosable { border-color: var(--accent); cursor: pointer; animation: pulse 1.2s ease-in-out infinite; }
 
-  .tier { display: flex; align-items: flex-start; gap: 10px; }
+  /* Extra left gap accounts for the stack's offset slabs. */
+  .tier { display: flex; align-items: flex-start; gap: 22px; }
+  /* Deck reads as a stack: two offset shadow layers behind the top card. */
   .deck {
-    width: 52px; height: 120px; border-radius: 10px;
+    width: 88px; height: 120px; border-radius: 10px; position: relative;
     background: var(--surface-2); border: 1px solid var(--line);
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-    color: var(--muted); font-size: 11px; letter-spacing: 0.1em; cursor: pointer; flex: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    color: var(--muted); font-size: 10px; letter-spacing: 0.1em; cursor: pointer; flex: none;
   }
+  /* Stack illusion: two offset slabs peeking out from behind the top card.
+     Drawn as siblings-in-front with the content raised above them, since a
+     negative z-index would fall behind the opaque page background. */
+  .deck::before, .deck::after {
+    content: ""; position: absolute; border-radius: 10px;
+    background: var(--surface-2); border: 1px solid var(--line);
+    top: 0; bottom: 0; left: 0; right: 0;
+  }
+  .deck::before { transform: translate(5px, 5px); }
+  .deck::after { transform: translate(10px, 10px); }
+  .deck > * { position: relative; z-index: 1; }
+  .deck { isolation: isolate; }
+  .deck::before, .deck::after { z-index: 0; }
+  .deck { background: transparent; border-color: transparent; }
+  .deck .face {
+    position: absolute; inset: 0; border-radius: 10px; z-index: 1;
+    background: var(--surface-2); border: 1px solid var(--line);
+  }
+  .deck:hover .face { border-color: var(--accent); }
   .deck:hover { border-color: var(--accent); }
-  .deck b { font-size: 16px; color: var(--text); }
+  .deck .tier-no { font-size: 22px; color: var(--text); font-weight: 700; letter-spacing: 0; }
+  .deck .count { font-size: 11px; }
   .slots { display: flex; gap: 10px; flex-wrap: wrap; }
 
   .card {
@@ -94,8 +127,11 @@
   }
   .card .band .pts { font-size: 21px; font-weight: 700; line-height: 1; }
   .card .body { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; padding: 6px; }
-  .card .costs { display: flex; flex-direction: column; flex-wrap: wrap; gap: 3px; align-items: flex-start; max-height: 72px; }
-  .card.mini .costs { max-height: 50px; }
+  /* Costs always stack in a single column: up to 4 entries, tightened spacing
+     so a 4-colour cost still fits the card height. */
+  .card .costs { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+  .card .costs.dense { gap: 0; }
+  .card .costs.dense .gem { width: 17px; height: 17px; font-size: 10px; }
   .card.affordable { box-shadow: 0 0 0 2px var(--accent); }
   .card.affordable::after {
     content: "buy"; position: absolute; top: 34px; right: 5px;
@@ -142,6 +178,10 @@
     background: var(--accent); color: var(--accent-ink); font-size: 10px; font-weight: 700;
     border-radius: 4px; padding: 0 4px;
   }
+  /* Piles with 4+ gems can be taken double — say so instead of hiding the rule. */
+  .pile .can-double { color: var(--accent); font-size: 9px; letter-spacing: 0.04em; }
+  .pile .gold-note { font-size: 9px; }
+  .bank-panel .rules { color: var(--muted); font-size: 11px; margin: 6px 0 0; }
 
   .selbar { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
   .selbar .label { color: var(--muted); font-size: 12px; }
@@ -153,21 +193,77 @@
 
   .side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
-  .player { border-left: 3px solid transparent; }
-  .player.current { border-left-color: var(--accent); }
+  /* Turn marker is an inset bar, so it can't fight the panel's rounded corner. */
+  .player { position: relative; }
+  .player.current { border-color: var(--accent); }
+  .player.current::before {
+    content: ""; position: absolute; left: 6px; top: 10px; bottom: 10px; width: 3px;
+    border-radius: 2px; background: var(--accent);
+  }
+  .players-stack { display: flex; flex-direction: column; gap: 12px; }
   .player .head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
   .player .name { font-weight: 600; }
   .player .score { font-size: 24px; color: var(--accent); }
-  .player .row { display: flex; align-items: center; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
-  .player .row .lbl { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); width: 52px; flex: none; }
-  .mini-chip { border: 1px solid var(--line); background: var(--surface-2); border-radius: 4px; font-size: 10px; padding: 1px 5px; }
+  .player .row { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+  .player .row .lbl {
+    font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
+    width: 58px; flex: none; padding-right: 4px;
+  }
+  .player .row .vals { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; flex: 1; }
+  .player .row .vals .card.mini { margin-top: 2px; }
+  .mini-chip { border: 1px solid var(--line); background: var(--surface-2); border-radius: 4px; font-size: 10px; padding: 1px 5px; white-space: nowrap; }
+  .mini-chip.none { color: var(--muted); }
   .token-btn { cursor: default; }
   .token-btn.discardable { cursor: pointer; animation: pulse 1.2s ease-in-out infinite; }
   @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 var(--accent); } 50% { box-shadow: 0 0 0 3px var(--accent); } }
 
-  #log { list-style: none; margin: 0; padding: 0; max-height: 170px; overflow-y: auto; font-size: 12px; }
-  #log li { padding: 1px 4px; }
-  #log li.ai { color: var(--muted); }
+  /* Move feedback: the acting card/token flashes, new cards deal in, and the
+     AI's turn is paced so it doesn't snap. */
+  @keyframes deal-in { from { opacity: 0; transform: translateY(-10px) scale(0.96); } to { opacity: 1; transform: none; } }
+  @keyframes flash { 0%, 100% { box-shadow: 0 0 0 0 var(--accent); } 35% { box-shadow: 0 0 0 4px var(--accent); } }
+  @keyframes slide-in { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
+  .card.dealt { animation: deal-in 0.32s ease-out; }
+  .flash { animation: flash 0.55s ease-out; }
+  #log li.fresh { animation: slide-in 0.3s ease-out; }
+  .thinking { display: inline-flex; gap: 3px; margin-left: 2px; }
+  .thinking span {
+    width: 5px; height: 5px; border-radius: 50%; background: var(--muted);
+    animation: blink 1s infinite;
+  }
+  .thinking span:nth-child(2) { animation-delay: 0.15s; }
+  .thinking span:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes blink { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) {
+    .card.dealt, .flash, #log li.fresh, .thinking span { animation: none; }
+  }
+
+  #log { list-style: none; margin: 0; padding: 0; max-height: 190px; overflow-y: auto; font-size: 12px; }
+  #log li { padding: 3px 4px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; border-top: 1px solid var(--line); }
+  #log li:first-child { border-top: none; }
+  #log .actor { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; width: 26px; flex: none; }
+  #log .actor.you { color: var(--accent); }
+  #log .actor.ai { color: var(--muted); }
+  #log .verb { color: var(--muted); }
+  #log .gem { width: 15px; height: 15px; font-size: 9px; }
+  #log .diamond { width: 11px; height: 11px; }
+
+  /* Tutorial: a dismissible coach bar above the board. */
+  #tutorial {
+    grid-column: 1 / -1; display: none; gap: 12px; align-items: flex-start;
+    background: var(--surface); border: 1px solid var(--accent); border-radius: 10px; padding: 10px 14px;
+  }
+  #tutorial.on { display: flex; }
+  #tutorial .body { flex: 1; min-width: 0; }
+  #tutorial .step { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+  #tutorial h3 { margin: 2px 0 4px; font-size: 15px; }
+  #tutorial p { margin: 0; color: var(--muted); font-size: 13px; }
+  #tutorial .btns { display: flex; gap: 6px; flex: none; }
+  #tutorial button {
+    background: var(--accent); color: var(--accent-ink); border: none; border-radius: 6px;
+    padding: 5px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  #tutorial button.ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--line); font-weight: 400; }
+  .tut-target { box-shadow: 0 0 0 3px var(--accent) !important; border-radius: 10px; }
 
   .banner { background: var(--accent); color: var(--accent-ink); border-radius: 10px; padding: 8px 12px; font-weight: 600; text-align: center; }
   .error { background: var(--gr); color: #fff; border-radius: 10px; padding: 8px 12px; }
@@ -189,26 +285,43 @@
   #pass-wrap button { background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
 
   /* Phone layout: shrink cards and chrome so a tier row fits the width. */
-  @media (max-width: 520px) {
-    main { padding: 10px; gap: 10px; }
-    header { padding: 8px 10px; gap: 8px; }
-    .card { width: 70px; height: 98px; border-radius: 8px; }
-    .card .band { height: 25px; padding: 0 5px; }
-    .card .band .pts { font-size: 17px; }
-    .card .costs { max-height: 58px; }
-    .card.affordable::after { top: 28px; }
-    .gem { width: 16px; height: 16px; font-size: 10px; }
-    .gem.sm { width: 14px; height: 14px; font-size: 9px; }
-    .deck { width: 40px; height: 98px; font-size: 10px; }
-    .slots { gap: 6px; }
-    .tier { gap: 6px; }
-    .pile { padding: 4px 5px; }
+  @media (max-width: 560px) {
+    main { padding: 8px; gap: 8px; }
+    header { padding: 8px 10px; gap: 6px; }
+    .card { width: 60px; height: 88px; border-radius: 8px; }
+    .card .band { height: 22px; padding: 0 4px; }
+    .card .band .pts { font-size: 15px; }
+    .card .body { padding: 4px; }
+    .card .costs { gap: 1px; }
+    .card .costs.dense { gap: 0; }
+    .card .costs.dense .gem { width: 15px; height: 15px; font-size: 9px; }
+    .card.affordable::after { top: 25px; right: 3px; font-size: 8px; padding: 0 3px; }
+    .gem { width: 15px; height: 15px; font-size: 9px; }
+    .gem.sm { width: 13px; height: 13px; font-size: 8px; }
+    .diamond { width: 11px; height: 11px; }
+    .deck { width: 52px; height: 88px; }
+    .deck .tier-no { font-size: 17px; }
+    .deck .count { font-size: 9px; }
+    /* Keep one tier per row: the strip scrolls sideways rather than wrapping,
+       so the three tiers stay visually distinct on narrow phones. */
+    .slots { gap: 5px; flex-wrap: nowrap; }
+    .tier { gap: 14px; min-width: min-content; }
+    #tiers { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .noble { width: 62px; }
+    .nobles { gap: 6px; }
+    .pile { padding: 4px 4px; }
     .pile .gem { width: 26px; height: 26px; font-size: 13px; }
-    .card.mini { width: 54px; height: 76px; }
+    .pile .n { font-size: 10px; }
+    .piles { gap: 4px; }
+    .card.mini { width: 50px; height: 72px; }
     #status { padding: 6px 10px; }
     header button { padding: 4px 8px; font-size: 12px; }
     .wordmark { font-size: 16px; }
     #status .hint { flex-basis: 100%; }
+    .bank-panel .rules { font-size: 10px; }
+    .player .row .lbl { width: 50px; font-size: 9px; }
+    #tutorial { flex-wrap: wrap; padding: 8px 10px; }
+    #tutorial .btns { width: 100%; justify-content: flex-end; }
   }
 </style>
 </head>
@@ -217,9 +330,11 @@
   <div class="wordmark serif">Splendor<small>vs AI</small></div>
   <button id="new-first">New game · you first</button>
   <button id="new-second">New game · AI first</button>
+  <button id="tutorial-btn">How to play</button>
 </header>
 <main>
   <div id="status"></div>
+  <div id="tutorial"></div>
   <section class="board">
     <div id="banner"></div>
     <div class="nobles" id="nobles"></div>
@@ -228,10 +343,11 @@
       <h2>Bank — click piles to take gems</h2>
       <div class="piles" id="bank"></div>
       <div class="selbar" id="selbar"></div>
+      <p class="rules">Take 3 different colours, or 2 of one colour when that pile has 4+. Gold is a wildcard — you only get it by reserving a card.</p>
     </div>
   </section>
   <aside class="side">
-    <div id="players"></div>
+    <div id="players" class="players-stack"></div>
     <div id="pass-wrap"></div>
     <div class="panel"><h2>Log</h2><ol id="log"></ol></div>
   </aside>
@@ -581,6 +697,9 @@ const $ = (id) => document.getElementById(id);
 let STATIC, NET, game, humanSeat = 0, log = [], legalSet = new Set();
 let sel = { colors: [], double: false };
 let aiLast = [];
+let aiThinking = false;
+let prevDisplay = null;
+let tutorialStep = -1;
 
 // ---- model ----------------------------------------------------------------
 function b64ToBytes(b64) {
@@ -647,6 +766,13 @@ function cardDesc(id) {
   return `${c.points}pt ${LETTERS[c.bonus]}`;
 }
 
+function gemHtml(cls, n) {
+  return `<span class="gem ${cls}">${n}</span>`;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const REDUCED_MOTION = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 function idxLabel(state, idx) {
   if (idx < 5) return `take ${LETTERS[idx]}`;
   if (idx < 15) { const [a, b] = PAIRS[idx - 5]; return `take ${LETTERS[a]}+${LETTERS[b]}`; }
@@ -661,16 +787,56 @@ function idxLabel(state, idx) {
   return "pass";
 }
 
-// ---- game flow ------------------------------------------------------------
-function aiMoves() {
-  aiLast = [];
-  while (game.phase() !== "GameOver" && game.current() !== humanSeat) {
-    const idx = forward(game.encode(), game.mask());
-    const label = idxLabel(JSON.parse(game.state_json()), idx);
-    log.push({ seat: game.current(), label });
-    aiLast.push(label);
-    game.apply_index(idx);
+/// Structured log entry: a verb plus gem/card chips, so the log reads as
+/// pictures rather than colour-letter codes ("take G+R+K").
+function logEntry(state, idx) {
+  const gems = (list) => list.map((c) => gemHtml(COLORS[c], "")).join("");
+  const cardChip = (id) => {
+    const c = STATIC.cards[id];
+    const costs = c.cost.map((n, i) => (n > 0 ? gemHtml(COLORS[i], n) : "")).join("");
+    return `<span class="mini-chip"><span class="diamond ${COLORS[c.bonus]}"></span>${c.points > 0 ? " " + c.points + "pt" : ""}</span>${costs ? `<span class="verb">for</span>${costs}` : ""}`;
+  };
+  if (idx < 5) return { verb: "took", html: gems([idx]) };
+  if (idx < 15) return { verb: "took", html: gems(PAIRS[idx - 5]) };
+  if (idx < 25) return { verb: "took", html: gems(TRIPLES[idx - 15]) };
+  if (idx < 30) return { verb: "took", html: gems([idx - 25, idx - 25]) };
+  if (idx < 42) {
+    const t = (idx - 30) / 4 | 0, s = (idx - 30) % 4;
+    return { verb: "reserved", html: cardChip(state.display[t][s]) };
   }
+  if (idx < 45) return { verb: "reserved", html: `<span class="mini-chip">tier ${idx - 42 + 1} · unseen</span>` };
+  if (idx < 57) {
+    const t = (idx - 45) / 4 | 0, s = (idx - 45) % 4;
+    return { verb: "bought", html: cardChip(state.display[t][s]) };
+  }
+  if (idx < 60) return { verb: "bought", html: cardChip(state.players[state.current].reserved[idx - 57]) };
+  if (idx < 66) {
+    const g = idx - 60;
+    return { verb: "returned", html: g === 5 ? gemHtml("y", "") : gemHtml(COLORS[g], "") };
+  }
+  if (idx < 76) return { verb: "hosted a noble", html: `<span class="mini-chip">+3 points</span>` };
+  return { verb: "passed", html: "" };
+}
+
+// ---- game flow ------------------------------------------------------------
+/// The AI's turn is paced: think, reveal the move in the log, then apply it,
+/// so its play reads as a sequence of moves rather than a sudden state jump.
+async function aiMoves() {
+  aiLast = [];
+  aiThinking = true;
+  render();
+  while (game.phase() !== "GameOver" && game.current() !== humanSeat) {
+    if (!REDUCED_MOTION) await sleep(aiLast.length ? 380 : 620);
+    const idx = forward(game.encode(), game.mask());
+    const state = JSON.parse(game.state_json());
+    log.push({ seat: game.current(), ...logEntry(state, idx), fresh: true });
+    aiLast.push(idxLabel(state, idx));
+    game.apply_index(idx);
+    refreshLegal();
+    render();
+  }
+  aiThinking = false;
+  render();
 }
 
 function refreshLegal() {
@@ -678,14 +844,17 @@ function refreshLegal() {
 }
 
 function applyHuman(idx) {
-  if (!legalSet.has(idx)) return false;
-  log.push({ seat: humanSeat, label: idxLabel(JSON.parse(game.state_json()), idx) });
+  if (!legalSet.has(idx) || aiThinking) return false;
+  const state = JSON.parse(game.state_json());
+  log.push({ seat: humanSeat, ...logEntry(state, idx), fresh: true });
+  // Cards revealed by this move should deal in, so remember what was on show.
+  prevDisplay = state.display.map((row) => row.slice());
   game.apply_index(idx);
-  if (game.phase() === "Play" || game.phase() === "GameOver") aiMoves();
   sel = { colors: [], double: false };
   hidePopover();
   refreshLegal();
   render();
+  if (game.phase() === "Play" || game.phase() === "GameOver") aiMoves();
   return true;
 }
 
@@ -804,16 +973,18 @@ function gem(cls, n, extra = "") {
   return `<span class="gem ${cls} ${extra}">${n}</span>`;
 }
 
-function cardHtml(id, { mini = false, clickable = false } = {}) {
+function cardHtml(id, { mini = false, clickable = false, dealt = false } = {}) {
   const cls = mini ? "card mini" : "card";
   if (id === null || id === undefined) return `<div class="${cls} empty"></div>`;
   const c = STATIC.cards[id];
-  const costs = c.cost
+  const entries = c.cost
     .map((n, i) => (n > 0 ? gem(COLORS[i] + (mini ? " sm" : ""), n) : ""))
-    .join("");
-  return `<div class="${cls} ${clickable ? "clickable" : ""}" data-card="${id}">
+    .filter(Boolean);
+  // A 4-colour cost stays in one column by tightening spacing, never wrapping.
+  const dense = entries.length >= 4 ? " dense" : "";
+  return `<div class="${cls} ${clickable ? "clickable" : ""}${dealt ? " dealt" : ""}" data-card="${id}">
     <div class="band ${COLORS[c.bonus]}"><span class="pts serif">${c.points > 0 ? c.points : ""}</span><span class="diamond ${COLORS[c.bonus]}"></span></div>
-    <div class="body"><div class="costs">${costs}</div></div>
+    <div class="body"><div class="costs${dense}">${entries.join("")}</div></div>
   </div>`;
 }
 
@@ -831,43 +1002,68 @@ function render() {
   if (yourTurn && phase === "Play") hint = "take gems from the bank, or click a card to buy / reserve";
   if (yourTurn && phase === "Discard") hint = `over 10 tokens — click one of your tokens to return it (${state.players[humanSeat].tokens.reduce((a, b) => a + b, 0)} held)`;
   if (yourTurn && phase === "ChooseNoble") hint = "two nobles qualify — click one to choose";
+  const thinkingDots = `<span class="thinking"><span></span><span></span><span></span></span>`;
   $("status").innerHTML = over
     ? aiSummary
-    : `<span class="who ${yourTurn ? "you" : ""}">${yourTurn ? "Your move" : "AI thinking…"}</span>
+    : `<span class="who ${yourTurn ? "you" : ""}">${yourTurn ? "Your move" : "AI thinking"}${yourTurn ? "" : thinkingDots}</span>
        <span class="hint">${hint}</span>${aiSummary}
        <span class="hint" style="margin-left:auto">round ${state.round + 1}</span>`;
 
-  // Nobles.
+  // Nobles: same visual language as cards (band with the point value), kept
+  // small since they are reference information, not a click target.
   $("nobles").innerHTML = state.nobles.map((id) => {
     const n = STATIC.nobles[id];
     const choosable = yourTurn && phase === "ChooseNoble" && legalSet.has(nobleIdx(id));
     const req = n.req.map((v, i) => (v > 0 ? gem(COLORS[i] + " sm", v) : "")).join("");
-    return `<div class="noble ${choosable ? "choosable" : ""}" data-noble="${id}"><span class="pts serif">${n.points}</span>${req}</div>`;
+    return `<div class="noble ${choosable ? "choosable" : ""}" data-noble="${id}">
+      <div class="band"><span class="pts serif">${n.points}</span><span class="tag">noble</span></div>
+      <div class="reqs">${req}</div>
+    </div>`;
   }).join("");
 
-  // Tiers: affordability ring comes straight from the legal buy set.
+  // Tiers: affordability ring comes straight from the legal buy set; cards
+  // that were not on show before the last move deal in.
   $("tiers").innerHTML = [2, 1, 0].map((t) => {
     const slots = state.display[t].map((id, s) => {
-      const html = cardHtml(id);
+      const isNew = prevDisplay && id !== null && prevDisplay[t][s] !== id;
+      const html = cardHtml(id, { dealt: isNew });
       if (id !== null && yourTurn && legalSet.has(buyDisplayIdx(t, s))) {
         return html.replace('class="card ', 'class="card affordable ');
       }
       return html;
     }).map((html, s) => html.replace('data-card', `data-slot="${t},${s}" data-card`)).join("");
     return `<div class="tier">
-      <div class="deck" data-deck="${t}"><b>${state.decks[t].length}</b><span>T${t + 1}</span><span>deck</span></div>
+      <div class="deck" data-deck="${t}">
+        <span class="face"></span>
+        <span class="tier-no">${t + 1}</span>
+        <span class="count">${state.decks[t].length} left</span>
+      </div>
       <div class="slots">${slots}</div>
     </div>`;
-  }).join(`<div style="height:6px"></div>`);
+  }).join(`<div style="height:10px"></div>`);
 
-  // Bank.
+  // Bank: each pile states whether a double-take is available, so the
+  // "2 of one colour needs 4+ in the pile" rule is visible rather than implied.
   $("bank").innerHTML = state.bank.map((n, i) => {
-    if (i === 5) return `<div class="pile gold"><span class="gem y">${n}</span><span class="n">gold</span></div>`;
+    if (i === 5) {
+      return `<div class="pile gold" title="Gold is a wildcard — you get one by reserving a card">
+        <span class="gem y">${n}</span><span class="n">gold</span>
+        <span class="gold-note">via reserve</span>
+      </div>`;
+    }
     const selected = sel.colors.includes(i);
     const x2 = sel.double && sel.colors[0] === i;
+    // The ×2 affordance is only called out on the pile you have selected —
+    // repeating it on every pile is noise.
+    const selectedOnly = sel.colors.length === 1 && sel.colors[0] === i && !sel.double;
+    const note = x2
+      ? '<span class="x2">×2</span>'
+      : selectedOnly && legalSet.has(25 + i)
+        ? `<span class="can-double">click again for ×2</span>`
+        : NAMES[i];
     return `<div class="pile ${selected ? "selected" : ""} ${n === 0 ? "depleted" : ""}" data-pile="${i}">
       <span class="gem ${COLORS[i]}">${n}</span>
-      <span class="n">${x2 ? '<span class="x2">×2</span>' : NAMES[i]}</span>
+      <span class="n">${note}</span>
     </div>`;
   }).join("");
 
@@ -891,16 +1087,19 @@ function render() {
     const discardable = you && yourTurn && phase === "Discard";
     const tokens = p.tokens.map((n, g) =>
       n > 0 ? `<span class="gem ${g === 5 ? "y" : COLORS[g]} token-btn ${discardable && legalSet.has(discardIdx(g)) ? "discardable" : ""}" data-token="${g}" style="width:24px;height:24px;font-size:12px">${n}</span>` : ""
-    ).join("") || `<span class="mini-chip">none</span>`;
+    ).join("") || `<span class="mini-chip none">none</span>`;
     const reserved = p.reserved.map((id, ri) =>
       cardHtml(id, { mini: true, clickable: you }).replace('data-card', `data-reserved="${you ? ri : ""}" data-card`)
-    ).join("") || `<span class="mini-chip">none</span>`;
+    ).join("") || `<span class="mini-chip none">none</span>`;
+    const bonuses = p.bonuses.map((n, c) =>
+      n > 0 ? `<span class="mini-chip"><span class="diamond ${COLORS[c]}" style="width:9px;height:9px;display:inline-block"></span> ${n}</span>` : ""
+    ).join("") || `<span class="mini-chip none">none</span>`;
     return `<div class="panel player ${cur ? "current" : ""}">
       <div class="head"><span class="name">${you ? "You" : "AI"}</span><span class="score serif">${p.points}</span></div>
-      <div class="row"><span class="lbl">Tokens</span>${tokens}</div>
-      <div class="row"><span class="lbl">Bonuses</span>${p.bonuses.map((n, c) => (n > 0 ? `<span class="mini-chip"><span class="diamond ${COLORS[c]}" style="width:9px;height:9px;display:inline-block"></span> ${n}</span>` : "")).join("") || `<span class="mini-chip">none</span>`}</div>
-      <div class="row" style="align-items:flex-start"><span class="lbl">Reserved</span>${reserved}</div>
-      <div class="row"><span class="lbl">Cards</span><span class="mini-chip">${p.owned.length} owned</span><span class="mini-chip">${p.nobles.length} nobles</span></div>
+      <div class="row"><span class="lbl">Tokens</span><span class="vals">${tokens}</span></div>
+      <div class="row"><span class="lbl">Bonuses</span><span class="vals">${bonuses}</span></div>
+      <div class="row" style="align-items:flex-start"><span class="lbl">Reserved</span><span class="vals">${reserved}</span></div>
+      <div class="row"><span class="lbl">Cards</span><span class="vals"><span class="mini-chip">${p.owned.length} owned</span><span class="mini-chip">${p.nobles.length} nobles</span></span></div>
     </div>`;
   }).join("");
 
@@ -909,12 +1108,18 @@ function render() {
     ? `<button id="pass-btn">No legal moves — pass</button>` : "";
   $("pass-btn")?.addEventListener("click", () => applyHuman(PASS_IDX));
 
-  // Log.
+  // Log: icons rather than colour codes, newest entry animating in.
   const logEl = $("log");
-  logEl.innerHTML = log.slice(-16).map((m) =>
-    `<li class="mono ${m.seat === humanSeat ? "" : "ai"}">${m.seat === humanSeat ? "you" : "ai"} · ${m.label}</li>`
-  ).join("");
+  logEl.innerHTML = log.slice(-16).map((m, i, arr) => {
+    const isYou = m.seat === humanSeat;
+    const fresh = m.fresh && i === arr.length - 1 ? " fresh" : "";
+    return `<li class="${fresh}">
+      <span class="actor ${isYou ? "you" : "ai"}">${isYou ? "you" : "ai"}</span>
+      <span class="verb">${m.verb}</span>${m.html}
+    </li>`;
+  }).join("");
   logEl.scrollTop = logEl.scrollHeight;
+  for (const m of log) m.fresh = false;
 
   // Winner banner.
   if (over) {
@@ -948,12 +1153,90 @@ function render() {
       el.addEventListener("click", (ev) => reservedCardClick(ev, +el.dataset.reserved));
     }
   }
+
+  // Re-apply the tutorial highlight: render() replaces the nodes it points at.
+  if (tutorialStep >= 0 && TUTORIAL[tutorialStep]?.target) {
+    const el = document.querySelector(TUTORIAL[tutorialStep].target);
+    if (el) el.classList.add("tut-target");
+  }
+}
+
+// ---- tutorial -------------------------------------------------------------
+// A short coached walkthrough: each step highlights the part of the board it
+// is talking about, and advances either on a click or via the Next button.
+const TUTORIAL = [
+  {
+    title: "The goal: 15 prestige points",
+    body: "You and the AI alternate turns. First to 15 points triggers the last round — most points wins. Points come from cards (the big number) and nobles.",
+    target: null,
+  },
+  {
+    title: "Cards give you a permanent gem",
+    body: "The coloured band is the gem this card produces forever once bought — it makes every future card cheaper. The circles below are its cost.",
+    target: "#tiers .card",
+  },
+  {
+    title: "Gems pay for cards",
+    body: "On your turn you can take 3 different colours, or 2 of one colour if that pile has 4 or more. You can hold 10 tokens at most.",
+    target: ".bank-panel",
+  },
+  {
+    title: "Buying and reserving",
+    body: "Click any card: Buy if you can afford it (cards you can afford are ringed in gold), or Reserve to hold it for later — reserving also hands you a gold wildcard.",
+    target: "#tiers",
+  },
+  {
+    title: "Nobles visit for free",
+    body: "Collect enough permanent gems of the right colours and a noble visits automatically, worth 3 points. No action needed.",
+    target: "#nobles",
+  },
+  {
+    title: "That's it — good luck",
+    body: "Your tokens, permanent gems and reserved cards are tracked on the right. The AI is a neural network trained by self-play on a laptop.",
+    target: "#players",
+  },
+];
+
+function clearTutorialTarget() {
+  for (const el of document.querySelectorAll(".tut-target")) el.classList.remove("tut-target");
+}
+
+function renderTutorial() {
+  const bar = $("tutorial");
+  clearTutorialTarget();
+  if (tutorialStep < 0 || tutorialStep >= TUTORIAL.length) {
+    bar.className = "";
+    bar.innerHTML = "";
+    return;
+  }
+  const step = TUTORIAL[tutorialStep];
+  bar.className = "on";
+  bar.innerHTML = `
+    <div class="body">
+      <div class="step">Step ${tutorialStep + 1} of ${TUTORIAL.length}</div>
+      <h3>${step.title}</h3>
+      <p>${step.body}</p>
+    </div>
+    <div class="btns">
+      <button class="ghost" id="tut-skip">Close</button>
+      <button id="tut-next">${tutorialStep === TUTORIAL.length - 1 ? "Play" : "Next"}</button>
+    </div>`;
+  $("tut-next").addEventListener("click", () => { tutorialStep++; renderTutorial(); });
+  $("tut-skip").addEventListener("click", () => { tutorialStep = -1; renderTutorial(); });
+  if (step.target) {
+    const el = document.querySelector(step.target);
+    if (el) el.classList.add("tut-target");
+  }
 }
 
 // ---- self-test ------------------------------------------------------------
-function selfTest() {
+async function selfTest() {
   const checks = [];
   const ok = (name, cond) => checks.push([name, !!cond]);
+  // The AI paces its turn asynchronously; wait for it to hand back control.
+  const settle = async () => {
+    for (let i = 0; i < 60 && aiThinking; i++) await sleep(100);
+  };
   try {
     ok("legal set non-empty", legalSet.size > 0);
     const state0 = JSON.parse(game.state_json());
@@ -962,7 +1245,9 @@ function selfTest() {
     const logLen = log.length;
     for (const c of avail) pileClick(c);
     ok("triple take applied via pile clicks", log.length > logLen);
+    await settle();
     ok("back on human turn or game over", game.phase() === "GameOver" || game.current() === humanSeat);
+    ok("log entries carry icons", log.some((m) => m.verb && typeof m.html === "string"));
     // Popover on first present display card.
     const state1 = JSON.parse(game.state_json());
     outer: for (let t = 0; t < 3; t++) {
@@ -982,9 +1267,17 @@ function selfTest() {
     if (reserveIdx !== null) {
       const before = state2.players[humanSeat].reserved.length;
       applyHuman(reserveIdx);
+      await settle();
       ok("reserve applied", JSON.parse(game.state_json()).players[humanSeat].reserved.length === before + 1
         || game.phase() !== "Play");
     }
+    // Tutorial renders and highlights without throwing.
+    tutorialStep = 1;
+    renderTutorial();
+    ok("tutorial step renders", $("tutorial").classList.contains("on")
+      && document.querySelectorAll(".tut-target").length === 1);
+    tutorialStep = -1;
+    renderTutorial();
     ok("render intact", document.querySelectorAll(".card").length > 0);
   } catch (e) {
     checks.push([`exception: ${e}`, false]);
@@ -1003,8 +1296,17 @@ function selfTest() {
     loadNet();
     $("new-first").addEventListener("click", () => newGame(0));
     $("new-second").addEventListener("click", () => newGame(1));
+    $("tutorial-btn").addEventListener("click", () => { tutorialStep = 0; renderTutorial(); });
     const params = new URLSearchParams(location.search);
     newGame(params.get("ai") === "first" ? 1 : 0);
+    // First-time visitors get the walkthrough automatically.
+    let seen = false;
+    try { seen = localStorage.getItem("splendor-tutorial-seen") === "1"; } catch {}
+    if (params.has("tutorial") || (!seen && !params.has("selftest"))) {
+      tutorialStep = 0;
+      renderTutorial();
+      try { localStorage.setItem("splendor-tutorial-seen", "1"); } catch {}
+    }
     if (params.has("selftest")) selfTest();
   } catch (e) {
     $("banner").innerHTML = `<div class="error">Failed to start: ${e}</div>`;
