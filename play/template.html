@@ -49,6 +49,7 @@
     border-radius: 6px; padding: 5px 12px; font-size: 13px; cursor: pointer;
   }
   header button:hover { border-color: var(--accent); }
+  #round { margin-left: auto; color: var(--muted); font-size: 13px; }
 
   main { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 18px; padding: 18px; max-width: 1240px; margin: 0 auto; }
   @media (max-width: 940px) { main { grid-template-columns: minmax(0, 1fr); } }
@@ -58,11 +59,12 @@
     border-radius: 10px; padding: 8px 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
     min-height: 40px;
   }
+  /* When there is nothing to say the bar fades to just its frame rather than
+     collapsing — removing it entirely made the board jump as turns changed. */
+  #status.empty { border-color: transparent; background: transparent; }
   #status .who { font-weight: 700; font-size: 15px; }
   #status .who.you { color: var(--accent); }
   #status .hint { color: var(--muted); }
-  #status .ai-last { color: var(--muted); font-size: 12px; }
-  #status .ai-last b { color: var(--text); font-weight: 600; }
 
   .board { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .nobles { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -79,8 +81,9 @@
   .noble .reqs { display: flex; gap: 3px; flex-wrap: wrap; padding: 5px 6px; }
   .noble.choosable { border-color: var(--accent); cursor: pointer; animation: pulse 1.2s ease-in-out infinite; }
 
-  /* Extra left gap accounts for the stack's offset slabs. */
-  .tier { display: flex; align-items: flex-start; gap: 22px; }
+  /* Left gap clears the stack's offset slabs; the row gap below separates tiers. */
+  .tier { display: flex; align-items: flex-start; gap: 20px; }
+  #tiers { display: flex; flex-direction: column; gap: 16px; }
   /* Deck reads as a stack: two offset shadow layers behind the top card. */
   .deck {
     width: 88px; height: 120px; border-radius: 10px; position: relative;
@@ -96,8 +99,8 @@
     background: var(--surface-2); border: 1px solid var(--line);
     top: 0; bottom: 0; left: 0; right: 0;
   }
-  .deck::before { transform: translate(5px, 5px); }
-  .deck::after { transform: translate(10px, 10px); }
+  .deck::before { transform: translate(4px, 3px); }
+  .deck::after { transform: translate(8px, 6px); }
   .deck > * { position: relative; z-index: 1; }
   .deck { isolation: isolate; }
   .deck::before, .deck::after { z-index: 0; }
@@ -138,9 +141,14 @@
     background: var(--accent); color: var(--accent-ink); font-size: 9px; font-weight: 700;
     letter-spacing: 0.08em; text-transform: uppercase; padding: 1px 5px; border-radius: 4px;
   }
-  .card.mini { width: 62px; height: 86px; border-radius: 8px; }
+  /* Tall enough that a 4-colour cost column still has room to breathe below
+     the band (4 gems + gaps), rather than being squeezed edge to edge. */
+  .card.mini { width: 66px; height: 100px; border-radius: 8px; }
   .card.mini .band { height: 22px; padding: 0 5px; }
   .card.mini .band .pts { font-size: 15px; }
+  .card.mini .body { padding: 5px; }
+  .card.mini .costs.dense { gap: 1px; }
+  .card.mini .costs.dense .gem { width: 16px; height: 16px; font-size: 9px; }
   .card.mini:hover { transform: none; }
   .card.mini.clickable:hover { transform: translateY(-2px); }
 
@@ -178,10 +186,12 @@
     background: var(--accent); color: var(--accent-ink); font-size: 10px; font-weight: 700;
     border-radius: 4px; padding: 0 4px;
   }
-  /* Piles with 4+ gems can be taken double — say so instead of hiding the rule. */
-  .pile .can-double { color: var(--accent); font-size: 9px; letter-spacing: 0.04em; }
-  .pile .gold-note { font-size: 9px; }
-  .bank-panel .rules { color: var(--muted); font-size: 11px; margin: 6px 0 0; }
+  /* Pile labels sit in a fixed-width, fixed-height slot so swapping the
+     caption for a hint never moves the gem the player is aiming at. */
+  .pile { width: 62px; }
+  .pile .n { height: 13px; display: flex; align-items: center; justify-content: center; width: 100%; }
+  .pile .can-double { color: var(--accent); font-size: 9px; letter-spacing: 0.02em; white-space: nowrap; }
+  .bank-panel .rules { color: var(--muted); font-size: 11px; margin: 8px 0 0; }
 
   .selbar { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
   .selbar .label { color: var(--muted); font-size: 12px; }
@@ -193,12 +203,18 @@
 
   .side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
-  /* Turn marker is an inset bar, so it can't fight the panel's rounded corner. */
-  .player { position: relative; }
-  .player.current { border-color: var(--accent); }
-  .player.current::before {
-    content: ""; position: absolute; left: 6px; top: 10px; bottom: 10px; width: 3px;
-    border-radius: 2px; background: var(--accent);
+  /* Turn marker: the whole panel lifts (border + tinted glow) rather than
+     carrying a bar that fights the rounded corner. */
+  .player { position: relative; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+  .player.current {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  .player.current .name::after {
+    content: "to move"; margin-left: 7px; font-size: 9px; font-weight: 600;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--accent-ink); background: var(--accent);
+    border-radius: 4px; padding: 1px 5px; vertical-align: 2px;
   }
   .players-stack { display: flex; flex-direction: column; gap: 12px; }
   .player .head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
@@ -215,14 +231,42 @@
   .mini-chip.none { color: var(--muted); }
   .token-btn { cursor: default; }
   .token-btn.discardable { cursor: pointer; animation: pulse 1.2s ease-in-out infinite; }
+  .discard-prompt {
+    display: block; margin: 8px 0 2px; padding: 6px 8px;
+    background: var(--surface-2); border: 1px dashed var(--accent); border-radius: 6px;
+    color: var(--accent); font-size: 11px; line-height: 1.35;
+  }
   @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 var(--accent); } 50% { box-shadow: 0 0 0 3px var(--accent); } }
 
   /* Move feedback: the acting card/token flashes, new cards deal in, and the
      AI's turn is paced so it doesn't snap. */
-  @keyframes deal-in { from { opacity: 0; transform: translateY(-10px) scale(0.96); } to { opacity: 1; transform: none; } }
+  /* A replacement card is dealt from its deck: it flips face-up on the deck,
+     then travels to the empty slot. The flyer holds both faces back to back. */
+  /* Position (not transform) carries the travel, so the flip's 3-D transform
+     on the inner element can't interfere with it. The doubled class beats the
+     generic `.flyer` transition rule, which would otherwise leave left/top
+     untransitioned and make the card jump into place. */
+  .deal-flyer.deal-flyer {
+    perspective: 700px;
+    transition: left 0.5s cubic-bezier(0.4, 0.1, 0.25, 1),
+                top 0.5s cubic-bezier(0.4, 0.1, 0.25, 1);
+  }
+  .deal-flyer .faces {
+    position: relative; width: 100%; height: 100%;
+    transform-style: preserve-3d; transition: transform 0.42s ease-in-out;
+  }
+  .deal-flyer.flipped .faces { transform: rotateY(180deg); }
+  .deal-flyer .face-front, .deal-flyer .face-back {
+    position: absolute; inset: 0; backface-visibility: hidden; border-radius: 10px; overflow: hidden;
+  }
+  .deal-flyer .face-back { transform: rotateY(180deg); }
+  .deal-flyer .face-front {
+    background: var(--surface-2); border: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--muted); font-size: 22px; font-weight: 700;
+  }
   @keyframes flash { 0%, 100% { box-shadow: 0 0 0 0 var(--accent); } 35% { box-shadow: 0 0 0 4px var(--accent); } }
   @keyframes slide-in { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
-  .card.dealt { animation: deal-in 0.32s ease-out; }
   .flash { animation: flash 0.55s ease-out; }
   #log li.fresh { animation: slide-in 0.3s ease-out; }
   .thinking { display: inline-flex; gap: 3px; margin-left: 2px; }
@@ -234,18 +278,30 @@
   .thinking span:nth-child(3) { animation-delay: 0.3s; }
   @keyframes blink { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) {
-    .card.dealt, .flash, #log li.fresh, .thinking span { animation: none; }
+    .flash, #log li.fresh, .thinking span { animation: none; }
   }
 
   #log { list-style: none; margin: 0; padding: 0; max-height: 190px; overflow-y: auto; font-size: 12px; }
-  #log li { padding: 3px 4px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; border-top: 1px solid var(--line); }
+  #log li { padding: 4px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; border-top: 1px solid var(--line); }
   #log li:first-child { border-top: none; }
   #log .actor { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; width: 26px; flex: none; }
   #log .actor.you { color: var(--accent); }
   #log .actor.ai { color: var(--muted); }
   #log .verb { color: var(--muted); }
   #log .gem { width: 15px; height: 15px; font-size: 9px; }
-  #log .diamond { width: 11px; height: 11px; }
+  #log .diamond { width: 10px; height: 10px; }
+  /* Card chips in the log: the gem swatch needs room beside its label, and
+     the chip itself needs to sit clear of neighbouring chips. */
+  #log .mini-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 7px; font-size: 11px; line-height: 1.4;
+  }
+  /* The diamond in a card chip is a colour swatch: give it an outline so a
+     white or pale bonus still reads against the chip's own background. */
+  #log .card-chip .diamond {
+    width: 11px; height: 11px; margin: 0 2px 0 1px;
+    border: 1px solid var(--muted);
+  }
 
   /* Tutorial: a dismissible coach bar above the board. */
   #tutorial {
@@ -263,7 +319,41 @@
     padding: 5px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
   }
   #tutorial button.ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--line); font-weight: 400; }
-  .tut-target { box-shadow: 0 0 0 3px var(--accent) !important; border-radius: 10px; }
+  #tutorial .waiting {
+    display: inline-flex; align-items: center; padding: 5px 12px; font-size: 12px;
+    color: var(--accent); border: 1px dashed var(--accent); border-radius: 6px; white-space: nowrap;
+  }
+  /* Tutorial highlight pulses, matching the discard prompt's glow, so the eye
+     is pulled to whatever the current step is talking about. */
+  .tut-target {
+    border-radius: 10px;
+    animation: tut-glow 1.4s ease-in-out infinite;
+    position: relative; z-index: 2;
+  }
+  @keyframes tut-glow {
+    0%, 100% { box-shadow: 0 0 0 2px var(--accent), 0 0 6px 0 var(--accent); }
+    50% { box-shadow: 0 0 0 4px var(--accent), 0 0 16px 2px var(--accent); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tut-target { animation: none; box-shadow: 0 0 0 3px var(--accent); }
+  }
+  /* Small targets keep their own radius rather than the card-sized one, so
+     the glow hugs the element. */
+  .mini-chip.tut-target { border-radius: 4px; }
+  .noble.tut-target { border-radius: 8px; }
+  /* The points number sits inside a card's band. Keep the glow inside the
+     card (no overflow override, so the card's own rounded corners survive)
+     and give the number a pill-shaped highlight sized to its own box. */
+  .pts.tut-target {
+    border-radius: 6px;
+    padding: 1px 5px;
+    margin: 0 -1px;
+    animation-name: tut-glow-inset;
+  }
+  @keyframes tut-glow-inset {
+    0%, 100% { box-shadow: 0 0 0 2px var(--accent); }
+    50% { box-shadow: 0 0 0 3px var(--accent), 0 0 10px 1px var(--accent); }
+  }
 
   .banner { background: var(--accent); color: var(--accent-ink); border-radius: 10px; padding: 8px 12px; font-weight: 600; text-align: center; }
   .error { background: var(--gr); color: #fff; border-radius: 10px; padding: 8px 12px; }
@@ -282,6 +372,14 @@
   #popover button:hover:not(:disabled) { border-color: var(--accent); }
   #popover button:disabled { opacity: 0.45; cursor: default; }
   #popover .why { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  #popover .note { font-size: 12px; color: var(--muted); margin: 0; max-width: 210px; line-height: 1.4; }
+
+  /* Flying pieces: a fixed-position layer so a token or card can travel from
+     its origin to its destination across any part of the layout. */
+  #fly { position: fixed; inset: 0; pointer-events: none; z-index: 30; }
+  .flyer { position: fixed; transition: transform 0.5s cubic-bezier(0.4, 0.1, 0.25, 1), opacity 0.5s ease; }
+  .flyer.card-flyer { border-radius: 8px; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,0.4); }
+  @media (prefers-reduced-motion: reduce) { .flyer { display: none; } }
   #pass-wrap button { background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
 
   /* Phone layout: shrink cards and chrome so a tier row fits the width. */
@@ -313,7 +411,7 @@
     .pile .gem { width: 26px; height: 26px; font-size: 13px; }
     .pile .n { font-size: 10px; }
     .piles { gap: 4px; }
-    .card.mini { width: 50px; height: 72px; }
+    .card.mini { width: 56px; height: 88px; }
     #status { padding: 6px 10px; }
     header button { padding: 4px 8px; font-size: 12px; }
     .wordmark { font-size: 16px; }
@@ -331,6 +429,7 @@
   <button id="new-first">New game · you first</button>
   <button id="new-second">New game · AI first</button>
   <button id="tutorial-btn">How to play</button>
+  <span id="round"></span>
 </header>
 <main>
   <div id="status"></div>
@@ -340,10 +439,10 @@
     <div class="nobles" id="nobles"></div>
     <div id="tiers"></div>
     <div class="bank-panel">
-      <h2>Bank — click piles to take gems</h2>
+      <h2>Bank</h2>
       <div class="piles" id="bank"></div>
       <div class="selbar" id="selbar"></div>
-      <p class="rules">Take 3 different colours, or 2 of one colour when that pile has 4+. Gold is a wildcard — you only get it by reserving a card.</p>
+      <p class="rules">Take 3 different colours, or 2 of one colour when that pile has 4 or more.</p>
     </div>
   </section>
   <aside class="side">
@@ -353,6 +452,7 @@
   </aside>
 </main>
 <div id="popover"></div>
+<div id="fly"></div>
 
 <script>/*__GLUE__*/</script>
 <script>
@@ -363,15 +463,16 @@ const META = __META_JSON__;
 const COLORS = ["w", "u", "g", "r", "k"];
 const NAMES = ["white", "blue", "green", "red", "black", "gold"];
 const LETTERS = ["W", "U", "G", "R", "K", "gold"];
+const DISPLAY_SLOTS = 4;
+const MAX_RESERVED = 3;
 const PAIRS = [[0,1],[0,2],[0,3],[0,4],[1,2],[1,3],[1,4],[2,3],[2,4],[3,4]];
 const TRIPLES = [[0,1,2],[0,1,3],[0,1,4],[0,2,3],[0,2,4],[0,3,4],[1,2,3],[1,2,4],[1,3,4],[2,3,4]];
 const $ = (id) => document.getElementById(id);
 
 let STATIC, NET, game, humanSeat = 0, log = [], legalSet = new Set();
 let sel = { colors: [], double: false };
-let aiLast = [];
+let aiMovesThisTurn = 0;
 let aiThinking = false;
-let prevDisplay = null;
 let tutorialStep = -1;
 
 // ---- model ----------------------------------------------------------------
@@ -446,6 +547,196 @@ function gemHtml(cls, n) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const REDUCED_MOTION = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+// ---- flying pieces --------------------------------------------------------
+// Moves are animated by cloning the piece into a fixed overlay and tweening it
+// from where it currently is to where it is going, before the board re-renders.
+const FLY_MS = 500;
+
+function rectOf(sel) {
+  const el = typeof sel === "string" ? document.querySelector(sel) : sel;
+  return el ? el.getBoundingClientRect() : null;
+}
+
+function seatPanelRect(seat) {
+  const panels = document.querySelectorAll("#players .player");
+  const el = panels[seat === humanSeat ? (humanSeat === 0 ? 0 : 1) : (humanSeat === 0 ? 1 : 0)];
+  return el ? el.getBoundingClientRect() : null;
+}
+
+/// Animate `html` from rect `from` to rect `to`. Returns a promise that
+/// settles when the flight finishes.
+function fly(html, from, to, { size = null } = {}) {
+  if (REDUCED_MOTION || !from || !to) return Promise.resolve();
+  const layer = $("fly");
+  const node = document.createElement("div");
+  node.className = "flyer" + (size ? " card-flyer" : "");
+  node.innerHTML = html;
+  node.style.left = from.left + "px";
+  node.style.top = from.top + "px";
+  if (size) {
+    node.style.width = size.w + "px";
+    node.style.height = size.h + "px";
+  }
+  layer.appendChild(node);
+  const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+  const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+  requestAnimationFrame(() => {
+    node.style.transform = `translate(${dx}px, ${dy}px) scale(${size ? 0.62 : 1})`;
+    node.style.opacity = "0.15";
+  });
+  return sleep(FLY_MS).then(() => node.remove());
+}
+
+/// Build the flight plan for an action, reading the board as it is *now*.
+function planFlight(state, idx, seat) {
+  const gemFly = (colors) => {
+    const dest = seatPanelRect(seat);
+    return colors.map((c) => {
+      const from = rectOf(`[data-pile="${c}"] .gem`);
+      return { html: gem(COLORS[c], 1), from, to: dest };
+    });
+  };
+  if (idx < 5) return gemFly([idx]);
+  if (idx < 15) return gemFly(PAIRS[idx - 5]);
+  if (idx < 25) return gemFly(TRIPLES[idx - 15]);
+  if (idx < 30) return gemFly([idx - 25, idx - 25]);
+  if (idx < 45 || (idx >= 45 && idx < 60)) {
+    // Reserve or buy: the card itself travels to the acting player's panel.
+    let from = null, id = null;
+    if (idx >= 30 && idx < 42) {
+      const t = (idx - 30) / 4 | 0, s = (idx - 30) % 4;
+      from = rectOf(`[data-slot="${t},${s}"]`);
+      id = state.display[t][s];
+    } else if (idx >= 42 && idx < 45) {
+      from = rectOf(`[data-deck="${idx - 42}"]`);
+    } else if (idx >= 45 && idx < 57) {
+      const t = (idx - 45) / 4 | 0, s = (idx - 45) % 4;
+      from = rectOf(`[data-slot="${t},${s}"]`);
+      id = state.display[t][s];
+    } else {
+      id = state.players[seat].reserved[idx - 57];
+      from = seatPanelRect(seat);
+    }
+    const html = id !== null && id !== undefined
+      ? cardHtml(id)
+      : `<div class="card"><div class="band"></div><div class="body"></div></div>`;
+    return [{ html, from, to: seatPanelRect(seat), size: { w: 88, h: 120 } }];
+  }
+  if (idx >= 60 && idx < 66) {
+    // Discard: the token goes back to the bank.
+    const g = idx - 60;
+    return [{
+      html: gem(g === 5 ? "y" : COLORS[g], 1),
+      from: seatPanelRect(seat),
+      to: rectOf(`[data-pile="${g === 5 ? 5 : g}"] .gem`) || rectOf("#bank"),
+    }];
+  }
+  return [];
+}
+
+/// Always returns a promise so callers can wait for the move to land before
+/// starting the next one.
+async function animateMove(state, idx, seat) {
+  if (REDUCED_MOTION) return;
+  const plan = planFlight(state, idx, seat);
+  if (!plan.length) return;
+  // A card leaving the board: blank its slot for the flight, so the eye
+  // follows the flyer instead of seeing the card in two places at once.
+  // (After the move lands, pendingRefill keeps the slot empty until its
+  // replacement is dealt.)
+  const vacated = [];
+  if (idx >= 30 && idx < 60) {
+    const slot = cardSlotSelector(idx);
+    const el = slot && document.querySelector(slot);
+    if (el) {
+      el.style.visibility = "hidden";
+      vacated.push(el);
+    }
+  }
+  await Promise.all(plan.map((p, i) =>
+    sleep(i * 70).then(() => fly(p.html, p.from, p.to, { size: p.size }))
+  ));
+  for (const el of vacated) el.style.visibility = "";
+}
+
+/// After a card is taken from the display, show its replacement being dealt
+/// from the deck. `before` is the display as it was prior to the move.
+/// Slots whose replacement card has not been dealt yet. render() keeps these
+/// blank, so a new card never flashes into place before its deal animation.
+const pendingRefill = new Set();
+
+/// Work out which slots changed, and mark them pending *before* the next
+/// render paints them.
+function markRefills(before) {
+  if (REDUCED_MOTION || !before) return [];
+  const after = currentState().display;
+  const jobs = [];
+  for (let t = 0; t < 3; t++) {
+    for (let s = 0; s < DISPLAY_SLOTS; s++) {
+      const id = after[t][s];
+      if (id !== null && before[t][s] !== id) {
+        jobs.push({ t, s, id });
+        pendingRefill.add(`${t},${s}`);
+      }
+    }
+  }
+  return jobs;
+}
+
+async function animateRefill(jobs) {
+  if (REDUCED_MOTION || !jobs?.length) return;
+  await Promise.all(jobs.map((j) => dealFromDeck(j.t, j.s, j.id)));
+  for (const j of jobs) pendingRefill.delete(`${j.t},${j.s}`);
+  render();
+}
+
+/// Deal the replacement for a vacated slot: a face-down card on top of the
+/// deck flips over, then slides into the empty slot.
+async function dealFromDeck(tier, slot, cardId) {
+  if (REDUCED_MOTION || cardId === null || cardId === undefined) return;
+  const deck = rectOf(`[data-deck="${tier}"]`);
+  const dest = rectOf(`[data-slot="${tier},${slot}"]`);
+  if (!deck || !dest) return;
+
+  const node = document.createElement("div");
+  node.className = "flyer deal-flyer";
+  node.style.left = deck.left + "px";
+  node.style.top = deck.top + "px";
+  node.style.width = deck.width + "px";
+  node.style.height = deck.height + "px";
+  node.innerHTML = `<div class="faces">
+    <div class="face-front">${tier + 1}</div>
+    <div class="face-back">${cardHtml(cardId)}</div>
+  </div>`;
+  $("fly").appendChild(node);
+
+  // Flip face-up on the deck…
+  await sleep(30);
+  node.classList.add("flipped");
+  await sleep(430);
+  // …then travel to the slot it is filling.
+  // Read a layout property first so the starting position is committed and
+  // the assignment below animates instead of jumping.
+  void node.offsetWidth;
+  node.style.left = dest.left + "px";
+  node.style.top = dest.top + "px";
+  await sleep(FLY_MS + 60);
+  node.remove();
+}
+
+/// The display slot an action takes a card from, if any.
+function cardSlotSelector(idx) {
+  if (idx >= 30 && idx < 42) {
+    const t = ((idx - 30) / 4) | 0, s = (idx - 30) % 4;
+    return `[data-slot="${t},${s}"]`;
+  }
+  if (idx >= 45 && idx < 57) {
+    const t = ((idx - 45) / 4) | 0, s = (idx - 45) % 4;
+    return `[data-slot="${t},${s}"]`;
+  }
+  return null;
+}
+
 function idxLabel(state, idx) {
   if (idx < 5) return `take ${LETTERS[idx]}`;
   if (idx < 15) { const [a, b] = PAIRS[idx - 5]; return `take ${LETTERS[a]}+${LETTERS[b]}`; }
@@ -463,11 +754,23 @@ function idxLabel(state, idx) {
 /// Structured log entry: a verb plus gem/card chips, so the log reads as
 /// pictures rather than colour-letter codes ("take G+R+K").
 function logEntry(state, idx) {
-  const gems = (list) => list.map((c) => gemHtml(COLORS[c], "")).join("");
-  const cardChip = (id) => {
+  // Tokens show their count, matching how tokens read everywhere else.
+  const gems = (list) => {
+    const counts = {};
+    for (const c of list) counts[c] = (counts[c] || 0) + 1;
+    return Object.entries(counts).map(([c, n]) => gemHtml(COLORS[c], n)).join("");
+  };
+  // A bought/reserved card reads as "the gem it grants" + "points", so the log
+  // says what the player gained rather than which slot it came from.
+  const cardChip = (id, tier) => {
+    if (id === null || id === undefined) {
+      return `<span class="mini-chip card-chip"><span>tier ${tier}, face down</span></span>`;
+    }
     const c = STATIC.cards[id];
-    const costs = c.cost.map((n, i) => (n > 0 ? gemHtml(COLORS[i], n) : "")).join("");
-    return `<span class="mini-chip"><span class="diamond ${COLORS[c.bonus]}"></span>${c.points > 0 ? " " + c.points + "pt" : ""}</span>${costs ? `<span class="verb">for</span>${costs}` : ""}`;
+    // A diamond matches the card's own bonus marker; it carries a ring so a
+    // pale colour still reads against the chip background.
+    const pts = c.points > 0 ? ` +${c.points}pt` : "";
+    return `<span class="mini-chip card-chip"><span class="diamond ${COLORS[c.bonus]}"></span><span>tier ${c.tier}${pts}</span></span>`;
   };
   if (idx < 5) return { verb: "took", html: gems([idx]) };
   if (idx < 15) return { verb: "took", html: gems(PAIRS[idx - 5]) };
@@ -475,19 +778,21 @@ function logEntry(state, idx) {
   if (idx < 30) return { verb: "took", html: gems([idx - 25, idx - 25]) };
   if (idx < 42) {
     const t = (idx - 30) / 4 | 0, s = (idx - 30) % 4;
-    return { verb: "reserved", html: cardChip(state.display[t][s]) };
+    return { verb: "reserved", html: cardChip(state.display[t][s], t + 1) };
   }
-  if (idx < 45) return { verb: "reserved", html: `<span class="mini-chip">tier ${idx - 42 + 1} · unseen</span>` };
+  if (idx < 45) return { verb: "reserved", html: cardChip(null, idx - 42 + 1) };
   if (idx < 57) {
     const t = (idx - 45) / 4 | 0, s = (idx - 45) % 4;
-    return { verb: "bought", html: cardChip(state.display[t][s]) };
+    return { verb: "bought", html: cardChip(state.display[t][s], t + 1) };
   }
-  if (idx < 60) return { verb: "bought", html: cardChip(state.players[state.current].reserved[idx - 57]) };
+  if (idx < 60) {
+    return { verb: "bought", html: cardChip(state.players[state.current].reserved[idx - 57], 0) };
+  }
   if (idx < 66) {
     const g = idx - 60;
-    return { verb: "returned", html: g === 5 ? gemHtml("y", "") : gemHtml(COLORS[g], "") };
+    return { verb: "returned", html: gemHtml(g === 5 ? "y" : COLORS[g], 1) };
   }
-  if (idx < 76) return { verb: "hosted a noble", html: `<span class="mini-chip">+3 points</span>` };
+  if (idx < 76) return { verb: "hosted a noble", html: `<span class="mini-chip">+3 pts</span>` };
   return { verb: "passed", html: "" };
 }
 
@@ -495,18 +800,27 @@ function logEntry(state, idx) {
 /// The AI's turn is paced: think, reveal the move in the log, then apply it,
 /// so its play reads as a sequence of moves rather than a sudden state jump.
 async function aiMoves() {
-  aiLast = [];
+  aiMovesThisTurn = 0;
   aiThinking = true;
   render();
   while (game.phase() !== "GameOver" && game.current() !== humanSeat) {
-    if (!REDUCED_MOTION) await sleep(aiLast.length ? 380 : 620);
+    // A clear beat before the AI's first move (the player's own move has just
+    // landed), then shorter pauses between its follow-up actions.
+    if (!REDUCED_MOTION) await sleep(aiMovesThisTurn ? 320 : 700);
     const idx = forward(game.encode(), game.mask());
     const state = JSON.parse(game.state_json());
-    log.push({ seat: game.current(), ...logEntry(state, idx), fresh: true });
-    aiLast.push(idxLabel(state, idx));
+    const seat = game.current();
+    // Fly the pieces from the board to the AI's panel before the state jumps.
+    const before = state.display.map((row) => row.slice());
+    await animateMove(state, idx, seat);
+    log.push({ seat, ...logEntry(state, idx), fresh: true });
+    aiMovesThisTurn++;
     game.apply_index(idx);
+    const refills = markRefills(before);
     refreshLegal();
     render();
+    // Then deal the replacement from its deck into the empty slot.
+    await animateRefill(refills);
   }
   aiThinking = false;
   render();
@@ -519,16 +833,37 @@ function refreshLegal() {
 function applyHuman(idx) {
   if (!legalSet.has(idx) || aiThinking) return false;
   const state = JSON.parse(game.state_json());
+  // Animate first (reads the board as it stands), then mutate and re-render.
+  const before = state.display.map((row) => row.slice());
+  const flight = animateMove(state, idx, humanSeat);
   log.push({ seat: humanSeat, ...logEntry(state, idx), fresh: true });
-  // Cards revealed by this move should deal in, so remember what was on show.
-  prevDisplay = state.display.map((row) => row.slice());
   game.apply_index(idx);
+  // Mark refilled slots before rendering, so the replacement card never
+  // flashes into place ahead of its deal animation.
+  const refills = markRefills(before);
   sel = { colors: [], double: false };
   hidePopover();
   refreshLegal();
   render();
-  if (game.phase() === "Play" || game.phase() === "GameOver") aiMoves();
+  const settled = flight.then(() => animateRefill(refills));
+  if (game.phase() === "Play" || game.phase() === "GameOver") {
+    // Let the player's own move land before the AI starts: overlapping
+    // flights make it impossible to tell whose card went where. Also check
+    // the tutorial after the AI has replied, so steps that ask "can you
+    // afford a card yet?" see the board the player will actually face.
+    settled.then(aiMoves).then(tutorialOnMove);
+  } else {
+    tutorialOnMove();
+  }
   return true;
+}
+
+/// A task step completes when the board reaches the state it asked for. This
+/// is checked after every move, so a step can span several turns (e.g. "keep
+/// taking gems until you can afford a card").
+function tutorialOnMove() {
+  const step = TUTORIAL[tutorialStep];
+  if (step?.done && step.done(currentState())) advanceTutorial();
 }
 
 function newGame(seat) {
@@ -537,7 +872,7 @@ function newGame(seat) {
   game = new wasm_bindgen.WasmGame(2, (BigInt(s[0]) << 32n) | BigInt(s[1]));
   humanSeat = seat;
   log = [];
-  aiLast = [];
+  aiMovesThisTurn = 0;
   sel = { colors: [], double: false };
   aiMoves();
   refreshLegal();
@@ -580,6 +915,19 @@ function missingFor(state, cardId) {
   let miss = 0;
   for (let i = 0; i < 5; i++) miss += Math.max(0, c.cost[i] - p.bonuses[i] - p.tokens[i]);
   return Math.max(0, miss - p.tokens[5]);
+}
+
+function goldClick(ev) {
+  const pop = $("popover");
+  pop.innerHTML = `<p class="title">Gold — the wildcard</p>
+    <p class="note">Gold stands in for any colour when you buy a card.
+    You can't take it from the bank: you get one gold each time you
+    <b>reserve</b> a card — click any card, or a deck, and choose Reserve.</p>`;
+  pop.style.display = "block";
+  const r = pop.getBoundingClientRect();
+  pop.style.left = Math.min(ev.clientX + 8, innerWidth - r.width - 8) + "px";
+  pop.style.top = Math.min(ev.clientY + 8, innerHeight - r.height - 8) + "px";
+  ev.stopPropagation();
 }
 
 function showPopover(ev, title, actions) {
@@ -646,7 +994,7 @@ function gem(cls, n, extra = "") {
   return `<span class="gem ${cls} ${extra}">${n}</span>`;
 }
 
-function cardHtml(id, { mini = false, clickable = false, dealt = false } = {}) {
+function cardHtml(id, { mini = false, clickable = false } = {}) {
   const cls = mini ? "card mini" : "card";
   if (id === null || id === undefined) return `<div class="${cls} empty"></div>`;
   const c = STATIC.cards[id];
@@ -655,7 +1003,7 @@ function cardHtml(id, { mini = false, clickable = false, dealt = false } = {}) {
     .filter(Boolean);
   // A 4-colour cost stays in one column by tightening spacing, never wrapping.
   const dense = entries.length >= 4 ? " dense" : "";
-  return `<div class="${cls} ${clickable ? "clickable" : ""}${dealt ? " dealt" : ""}" data-card="${id}">
+  return `<div class="${cls} ${clickable ? "clickable" : ""}" data-card="${id}">
     <div class="band ${COLORS[c.bonus]}"><span class="pts serif">${c.points > 0 ? c.points : ""}</span><span class="diamond ${COLORS[c.bonus]}"></span></div>
     <div class="body"><div class="costs${dense}">${entries.join("")}</div></div>
   </div>`;
@@ -667,20 +1015,26 @@ function render() {
   const yourTurn = !over && state.current === humanSeat;
   const phase = game.phase();
 
-  // Status bar.
-  const aiSummary = aiLast.length
-    ? `<span class="ai-last">AI played: <b>${aiLast.join(" · ")}</b></span>`
-    : "";
-  let hint = "";
-  if (yourTurn && phase === "Play") hint = "take gems from the bank, or click a card to buy / reserve";
-  if (yourTurn && phase === "Discard") hint = `over 10 tokens — click one of your tokens to return it (${state.players[humanSeat].tokens.reduce((a, b) => a + b, 0)} held)`;
-  if (yourTurn && phase === "ChooseNoble") hint = "two nobles qualify — click one to choose";
+  // Status bar. What the AI just did is spelled out in the log, so it is not
+  // repeated here.
+  // The board explains itself: the tutorial covers ordinary turns, the
+  // discard prompt lives beside the glowing tokens, and qualifying nobles
+  // pulse. Only the noble choice needs a word here, since it is rare.
+  const hint = yourTurn && phase === "ChooseNoble" ? "choose a noble" : "";
+  // Whose turn it is already shows on the player panels, so the bar appears
+  // only when there is something to say: the AI is thinking, or a rare phase
+  // needs a prompt. Otherwise it collapses and the board moves up.
   const thinkingDots = `<span class="thinking"><span></span><span></span><span></span></span>`;
-  $("status").innerHTML = over
-    ? aiSummary
-    : `<span class="who ${yourTurn ? "you" : ""}">${yourTurn ? "Your move" : "AI thinking"}${yourTurn ? "" : thinkingDots}</span>
-       <span class="hint">${hint}</span>${aiSummary}
-       <span class="hint" style="margin-left:auto">round ${state.round + 1}</span>`;
+  const statusBody = over
+    ? ""
+    : `${yourTurn ? "" : `<span class="who">AI playing${thinkingDots}</span>`}
+       <span class="hint">${hint}</span>`;
+  const statusEl = $("status");
+  statusEl.innerHTML = statusBody;
+  // Test the rendered text, not the markup: the wrapper spans are always
+  // present even when they carry nothing.
+  statusEl.classList.toggle("empty", !statusEl.textContent.trim());
+  $("round").textContent = over ? "" : `round ${state.round + 1}`;
 
   // Nobles: same visual language as cards (band with the point value), kept
   // small since they are reference information, not a click target.
@@ -694,17 +1048,19 @@ function render() {
     </div>`;
   }).join("");
 
-  // Tiers: affordability ring comes straight from the legal buy set; cards
-  // that were not on show before the last move deal in.
+  // Tiers: affordability ring comes straight from the legal buy set. A slot
+  // awaiting its deal animation renders empty, so the new card appears only
+  // when the flyer lands on it.
   $("tiers").innerHTML = [2, 1, 0].map((t) => {
     const slots = state.display[t].map((id, s) => {
-      const isNew = prevDisplay && id !== null && prevDisplay[t][s] !== id;
-      const html = cardHtml(id, { dealt: isNew });
+      if (pendingRefill.has(`${t},${s}`)) return cardHtml(null);
+      const html = cardHtml(id);
       if (id !== null && yourTurn && legalSet.has(buyDisplayIdx(t, s))) {
         return html.replace('class="card ', 'class="card affordable ');
       }
       return html;
-    }).map((html, s) => html.replace('data-card', `data-slot="${t},${s}" data-card`)).join("");
+      // Empty slots carry no data-card, so anchor the slot id on the class.
+    }).map((html, s) => html.replace(/class="card/, `data-slot="${t},${s}" class="card`)).join("");
     return `<div class="tier">
       <div class="deck" data-deck="${t}">
         <span class="face"></span>
@@ -713,16 +1069,13 @@ function render() {
       </div>
       <div class="slots">${slots}</div>
     </div>`;
-  }).join(`<div style="height:10px"></div>`);
+  }).join("");
 
   // Bank: each pile states whether a double-take is available, so the
   // "2 of one colour needs 4+ in the pile" rule is visible rather than implied.
   $("bank").innerHTML = state.bank.map((n, i) => {
     if (i === 5) {
-      return `<div class="pile gold" title="Gold is a wildcard — you get one by reserving a card">
-        <span class="gem y">${n}</span><span class="n">gold</span>
-        <span class="gold-note">via reserve</span>
-      </div>`;
+      return `<div class="pile gold" data-gold="1"><span class="gem y">${n}</span><span class="n">gold</span></div>`;
     }
     const selected = sel.colors.includes(i);
     const x2 = sel.double && sel.colors[0] === i;
@@ -732,7 +1085,7 @@ function render() {
     const note = x2
       ? '<span class="x2">×2</span>'
       : selectedOnly && legalSet.has(25 + i)
-        ? `<span class="can-double">click again for ×2</span>`
+        ? `<span class="can-double">again = ×2</span>`
         : NAMES[i];
     return `<div class="pile ${selected ? "selected" : ""} ${n === 0 ? "depleted" : ""}" data-pile="${i}">
       <span class="gem ${COLORS[i]}">${n}</span>
@@ -742,9 +1095,13 @@ function render() {
 
   // Selection bar.
   if (sel.colors.length && yourTurn) {
-    const desc = sel.double ? `${LETTERS[sel.colors[0]]} ×2` : sel.colors.map((c) => LETTERS[c]).join(" + ");
+    // Show the selection as tokens, matching how tokens read everywhere else.
+    const desc = sel.double
+      ? gem(COLORS[sel.colors[0]], 2)
+      : sel.colors.map((c) => gem(COLORS[c], 1)).join("");
     const canConfirm = legalSet.has(takeIndex(sel));
-    $("selbar").innerHTML = `<span class="label">taking: <b>${desc}</b>${sel.double ? "" : sel.colors.length < 3 ? " — pick up to 3, or confirm" : ""}</span>
+    $("selbar").innerHTML = `<span class="label">taking</span>${desc}
+      <span class="label">${sel.double ? "" : sel.colors.length < 3 ? "— add up to 3, or take now" : ""}</span>
       ${canConfirm ? `<button id="confirm-take">Take</button>` : ""}
       <button class="ghost" id="clear-take">Clear</button>`;
     $("confirm-take")?.addEventListener("click", confirmTake);
@@ -758,18 +1115,26 @@ function render() {
     const you = i === humanSeat;
     const cur = !over && i === state.current;
     const discardable = you && yourTurn && phase === "Discard";
+    const held = p.tokens.reduce((a, b) => a + b, 0);
     const tokens = p.tokens.map((n, g) =>
       n > 0 ? `<span class="gem ${g === 5 ? "y" : COLORS[g]} token-btn ${discardable && legalSet.has(discardIdx(g)) ? "discardable" : ""}" data-token="${g}" style="width:24px;height:24px;font-size:12px">${n}</span>` : ""
     ).join("") || `<span class="mini-chip none">none</span>`;
+    // The 10-token rule is explained right where the player must act on it.
+    const discardPrompt = discardable
+      ? `<span class="discard-prompt">Over the 10-token limit (${held} held) — click a token to return ${held - 10} to the bank</span>`
+      : "";
     const reserved = p.reserved.map((id, ri) =>
       cardHtml(id, { mini: true, clickable: you }).replace('data-card', `data-reserved="${you ? ri : ""}" data-card`)
     ).join("") || `<span class="mini-chip none">none</span>`;
+    // Each bonus chip is addressable so the tutorial can point at the exact
+    // colour the player just earned.
     const bonuses = p.bonuses.map((n, c) =>
-      n > 0 ? `<span class="mini-chip"><span class="diamond ${COLORS[c]}" style="width:9px;height:9px;display:inline-block"></span> ${n}</span>` : ""
+      n > 0 ? `<span class="mini-chip" ${you ? `data-bonus="${c}"` : ""}><span class="diamond ${COLORS[c]}" style="width:9px;height:9px;display:inline-block"></span> ${n}</span>` : ""
     ).join("") || `<span class="mini-chip none">none</span>`;
     return `<div class="panel player ${cur ? "current" : ""}">
       <div class="head"><span class="name">${you ? "You" : "AI"}</span><span class="score serif">${p.points}</span></div>
       <div class="row"><span class="lbl">Tokens</span><span class="vals">${tokens}</span></div>
+      ${discardPrompt}
       <div class="row"><span class="lbl">Bonuses</span><span class="vals">${bonuses}</span></div>
       <div class="row" style="align-items:flex-start"><span class="lbl">Reserved</span><span class="vals">${reserved}</span></div>
       <div class="row"><span class="lbl">Cards</span><span class="vals"><span class="mini-chip">${p.owned.length} owned</span><span class="mini-chip">${p.nobles.length} nobles</span></span></div>
@@ -808,6 +1173,9 @@ function render() {
   for (const el of document.querySelectorAll("[data-pile]")) {
     el.addEventListener("click", () => pileClick(+el.dataset.pile));
   }
+  for (const el of document.querySelectorAll("[data-gold]")) {
+    el.addEventListener("click", (ev) => goldClick(ev));
+  }
   for (const el of document.querySelectorAll("[data-slot]")) {
     const [t, s] = el.dataset.slot.split(",").map(Number);
     el.addEventListener("click", (ev) => displayCardClick(ev, t, s));
@@ -828,8 +1196,11 @@ function render() {
   }
 
   // Re-apply the tutorial highlight: render() replaces the nodes it points at.
-  if (tutorialStep >= 0 && TUTORIAL[tutorialStep]?.target) {
-    const el = document.querySelector(TUTORIAL[tutorialStep].target);
+  // The target may be a function of the live board, so resolve it each time.
+  const tutTarget = TUTORIAL[tutorialStep]?.target;
+  if (tutorialStep >= 0 && tutTarget) {
+    const sel = typeof tutTarget === "function" ? tutTarget() : tutTarget;
+    const el = sel && document.querySelector(sel);
     if (el) el.classList.add("tut-target");
   }
 }
@@ -837,38 +1208,150 @@ function render() {
 // ---- tutorial -------------------------------------------------------------
 // A short coached walkthrough: each step highlights the part of the board it
 // is talking about, and advances either on a click or via the Next button.
+// Steps are either explanations (advance with Next) or tasks the player
+// performs on the real board (`awaitMove` gates advancing until they do it).
+// The game underneath is a normal game — finishing the walkthrough just
+// leaves you playing it.
+// Each step is either an explanation (advance with Next) or a task performed
+// on the real board. Tasks declare `done(state)` — checked after every move —
+// so a step like "keep taking gems until you can afford a card" can span
+// several turns. `body` and `target` may be functions of the live state.
 const TUTORIAL = [
   {
-    title: "The goal: 15 prestige points",
-    body: "You and the AI alternate turns. First to 15 points triggers the last round — most points wins. Points come from cards (the big number) and nobles.",
-    target: null,
-  },
-  {
-    title: "Cards give you a permanent gem",
-    body: "The coloured band is the gem this card produces forever once bought — it makes every future card cheaper. The circles below are its cost.",
-    target: "#tiers .card",
-  },
-  {
-    title: "Gems pay for cards",
-    body: "On your turn you can take 3 different colours, or 2 of one colour if that pile has 4 or more. You can hold 10 tokens at most.",
+    title: "Start by taking gems",
+    body: "Take <b>3 different colours</b>, or <b>2 of one</b> from a pile of 4+.",
     target: ".bank-panel",
+    hint: "Take gems from the bank",
+    done: (s) => s.players[humanSeat].tokens.some((n) => n > 0),
   },
   {
-    title: "Buying and reserving",
-    body: "Click any card: Buy if you can afford it (cards you can afford are ringed in gold), or Reserve to hold it for later — reserving also hands you a gold wildcard.",
+    title: "Gems buy cards",
+    body: () => {
+      const t1 = firstTierOneCard();
+      const cost = t1
+        ? STATIC.cards[t1.id].cost
+            .map((n, i) => (n > 0 ? gem(COLORS[i], n) : ""))
+            .join("")
+        : "";
+      return `The circles are a card's price — this one costs ${cost || "a few gems"}.
+        Keep taking gems until you can afford one.`;
+    },
+    target: () => firstTierOneCard()?.sel || "#tiers",
+    hint: "Collect gems until a card lights up",
+    done: () => [...legalSet].some((i) => i >= 45 && i < 60),
+  },
+  {
+    title: "Now buy it",
+    body: "Click this card, then choose <b>Buy</b>.",
+    target: () => firstAffordableCard() || "#tiers",
+    hint: "Buy a highlighted card",
+    done: (s) => s.players[humanSeat].owned.length > 0,
+  },
+  {
+    title: () => {
+      const id = lastOwnedCard();
+      return id === null ? "That's a permanent bonus" : `You now have a permanent ${NAMES[STATIC.cards[id].bonus]} bonus`;
+    },
+    body: () => {
+      const id = lastOwnedCard();
+      const colour = id === null ? "that colour" : `<b>${NAMES[STATIC.cards[id].bonus]}</b>`;
+      return `Every future card now costs one less ${colour} gem, forever.`;
+    },
+    target: () => {
+      const id = lastOwnedCard();
+      return id === null ? "#players" : `[data-bonus="${STATIC.cards[id].bonus}"]`;
+    },
+  },
+  {
+    title: "Reserving a card",
+    body: "Choose <b>Reserve</b> on any card to hold it for later, and take a <b>gold</b> token — a wildcard for any colour.",
     target: "#tiers",
+    hint: "Reserve any card",
+    // Reserving is always legal below 3 held cards; gold is a bonus when the
+    // bank still has some, so the step never depends on gold being available.
+    done: (s) => s.players[humanSeat].reserved.length > 0,
+    skipIf: (s) => s.players[humanSeat].reserved.length >= MAX_RESERVED,
   },
   {
     title: "Nobles visit for free",
-    body: "Collect enough permanent gems of the right colours and a noble visits automatically, worth 3 points. No action needed.",
-    target: "#nobles",
+    body: () => {
+      const n = STATIC.nobles[gameNobles()[0]];
+      const req = n
+        ? n.req.map((v, i) => (v > 0 ? gem(COLORS[i], v) : "")).join("")
+        : "";
+      return `Nobles want <em>bonuses</em>, not gems. Collect ${req} and this one
+        visits automatically, for <b>3 points</b>.`;
+    },
+    // Point at the one noble the copy quotes, not the whole row.
+    target: () => (gameNobles().length ? `[data-noble="${gameNobles()[0]}"]` : "#nobles"),
   },
   {
-    title: "That's it — good luck",
-    body: "Your tokens, permanent gems and reserved cards are tracked on the right. The AI is a neural network trained by self-play on a laptop.",
-    target: "#players",
+    title: "First to 15 points wins",
+    body: () => {
+      const p = firstPointCard();
+      return `Points come from nobles and cards${p ? ` — this one is worth <b>${p.points}</b>` : ""}.
+        Reach <b>15</b> to trigger the final round. Good luck.`;
+    },
+    // Highlight the points number itself, not the whole card.
+    target: () => {
+      const p = firstPointCard();
+      return p ? `${p.sel} .pts` : "#tiers";
+    },
   },
 ];
+
+/// Helpers the tutorial copy uses to point at real things on the board.
+function currentState() {
+  return JSON.parse(game.state_json());
+}
+
+function firstTierOneCard() {
+  const s = currentState();
+  for (let slot = 0; slot < DISPLAY_SLOTS; slot++) {
+    const id = s.display[0][slot];
+    if (id !== null) return { id, sel: `[data-slot="0,${slot}"]` };
+  }
+  return null;
+}
+
+/// The specific display card the player can currently buy, so the "buy it"
+/// step can point at one card rather than the whole board.
+function firstAffordableCard() {
+  for (const i of legalSet) {
+    if (i >= 45 && i < 57) {
+      const t = ((i - 45) / 4) | 0, slot = (i - 45) % 4;
+      return `[data-slot="${t},${slot}"]`;
+    }
+  }
+  return null;
+}
+
+/// The highest-scoring face-up card, used to illustrate the points rule.
+/// Returns its selector, slot and point value.
+function firstPointCard() {
+  const s = currentState();
+  let best = null;
+  for (let t = 2; t >= 0; t--) {
+    for (let slot = 0; slot < DISPLAY_SLOTS; slot++) {
+      const id = s.display[t][slot];
+      if (id === null) continue;
+      const pts = STATIC.cards[id].points;
+      if (pts > 0 && (!best || pts > best.points)) {
+        best = { sel: `[data-slot="${t},${slot}"]`, points: pts };
+      }
+    }
+  }
+  return best;
+}
+
+function lastOwnedCard() {
+  const owned = currentState().players[humanSeat].owned;
+  return owned.length ? owned[owned.length - 1] : null;
+}
+
+function gameNobles() {
+  return currentState().nobles;
+}
 
 function clearTutorialTarget() {
   for (const el of document.querySelectorAll(".tut-target")) el.classList.remove("tut-target");
@@ -883,31 +1366,53 @@ function renderTutorial() {
     return;
   }
   const step = TUTORIAL[tutorialStep];
+  const resolve = (v) => (typeof v === "function" ? v() : v);
   bar.className = "on";
+  // Task steps wait for the player to act; they get a hint instead of Next.
+  const waiting = !!step.done;
   bar.innerHTML = `
     <div class="body">
       <div class="step">Step ${tutorialStep + 1} of ${TUTORIAL.length}</div>
-      <h3>${step.title}</h3>
-      <p>${step.body}</p>
+      <h3>${resolve(step.title)}</h3>
+      <p>${resolve(step.body)}</p>
     </div>
     <div class="btns">
       <button class="ghost" id="tut-skip">Close</button>
-      <button id="tut-next">${tutorialStep === TUTORIAL.length - 1 ? "Play" : "Next"}</button>
+      ${waiting
+        ? `<span class="waiting">${step.hint || "Your move"}</span>`
+        : `<button id="tut-next">${tutorialStep === TUTORIAL.length - 1 ? "Play" : "Next"}</button>`}
     </div>`;
-  $("tut-next").addEventListener("click", () => { tutorialStep++; renderTutorial(); });
+  $("tut-next")?.addEventListener("click", () => { advanceTutorial(); });
   $("tut-skip").addEventListener("click", () => { tutorialStep = -1; renderTutorial(); });
-  if (step.target) {
-    const el = document.querySelector(step.target);
+  const target = resolve(step.target);
+  if (target) {
+    const el = document.querySelector(target);
     if (el) el.classList.add("tut-target");
   }
+}
+
+/// Move to the next step, skipping any whose precondition no longer holds.
+function advanceTutorial() {
+  const state = currentState();
+  tutorialStep++;
+  while (tutorialStep < TUTORIAL.length && TUTORIAL[tutorialStep].skipIf?.(state)) {
+    tutorialStep++;
+  }
+  if (tutorialStep >= TUTORIAL.length) tutorialStep = -1;
+  renderTutorial();
 }
 
 // ---- self-test ------------------------------------------------------------
 async function selfTest() {
   const checks = [];
   const ok = (name, cond) => checks.push([name, !!cond]);
-  // The AI paces its turn asynchronously; wait for it to hand back control.
+  // A move now runs: player's flight → AI's turn → back to the player. Wait
+  // for the whole handoff, including the gap before the AI starts moving.
   const settle = async () => {
+    for (let i = 0; i < 20; i++) {
+      await sleep(100);
+      if (!aiThinking && game.current() === humanSeat) break;
+    }
     for (let i = 0; i < 60 && aiThinking; i++) await sleep(100);
   };
   try {
@@ -949,6 +1454,35 @@ async function selfTest() {
     renderTutorial();
     ok("tutorial step renders", $("tutorial").classList.contains("on")
       && document.querySelectorAll(".tut-target").length === 1);
+
+    // Every step renders without throwing, including the ones whose copy is
+    // computed from the live board.
+    let renderedAll = true;
+    for (let i = 0; i < TUTORIAL.length; i++) {
+      tutorialStep = i;
+      try {
+        renderTutorial();
+        if (!$("tutorial").querySelector("h3")?.textContent) renderedAll = false;
+      } catch (e) {
+        renderedAll = false;
+      }
+    }
+    ok("all tutorial steps render", renderedAll);
+
+    // Interactive step: a real take should advance it, and the waiting badge
+    // should be shown instead of a Next button while it is pending.
+    const takeStep = TUTORIAL.findIndex((s) => s.done);
+    tutorialStep = takeStep;
+    renderTutorial();
+    ok("task step waits for a move",
+      !$("tut-next") && $("tutorial").querySelector(".waiting") !== null);
+    const st = JSON.parse(game.state_json());
+    const cols = [0, 1, 2, 3, 4].filter((c) => st.bank[c] > 0).slice(0, 3);
+    if (game.current() === humanSeat && cols.length === 3) {
+      for (const c of cols) pileClick(c);
+      await settle();
+      ok("real move advances the tutorial", tutorialStep > takeStep || tutorialStep === -1);
+    }
     tutorialStep = -1;
     renderTutorial();
     ok("render intact", document.querySelectorAll(".card").length > 0);
@@ -972,13 +1506,11 @@ async function selfTest() {
     $("tutorial-btn").addEventListener("click", () => { tutorialStep = 0; renderTutorial(); });
     const params = new URLSearchParams(location.search);
     newGame(params.get("ai") === "first" ? 1 : 0);
-    // First-time visitors get the walkthrough automatically.
-    let seen = false;
-    try { seen = localStorage.getItem("splendor-tutorial-seen") === "1"; } catch {}
-    if (params.has("tutorial") || (!seen && !params.has("selftest"))) {
+    // The walkthrough is on by default — it teaches through a real game, and
+    // Close dismisses it. `?tutorial=0` opts out.
+    if (params.get("tutorial") !== "0" && !params.has("selftest")) {
       tutorialStep = 0;
       renderTutorial();
-      try { localStorage.setItem("splendor-tutorial-seen", "1"); } catch {}
     }
     if (params.has("selftest")) selfTest();
   } catch (e) {
